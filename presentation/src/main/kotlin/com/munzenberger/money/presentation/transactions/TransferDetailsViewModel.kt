@@ -3,6 +3,7 @@ package com.munzenberger.money.presentation.transactions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
+import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Route
@@ -40,11 +41,39 @@ class TransferDetailsViewModel(
             state.copy(
                 existingTransfer = LoadState.Loaded(transfer),
                 number = transfer.number.orEmpty(),
+                // The entry's amount is from the transaction's account, so it's negated for the transfer's account.
+                amountText = (-transfer.amount).toString(asCurrency = false),
+                isAmountError = false,
             )
         }
     }
 
     fun onNumberChange(number: String) {
         _state.update { it.copy(number = number) }
+    }
+
+    fun onAmountChange(amountText: String) {
+        _state.update {
+            // Clear the error as soon as the text becomes valid, but don't show one while still typing.
+            it.copy(
+                amountText = amountText,
+                isAmountError = it.isAmountError && amountText.isNotBlank() && Money.parseOrNull(amountText) == null,
+            )
+        }
+    }
+
+    /**
+     * Checks the amount once the user leaves its field: a valid amount is reformatted, such as "1234.5" to "1,234.50",
+     * text that isn't one is shown as an error, and a blank amount is cleared.
+     */
+    fun onAmountFocusLost() {
+        _state.update { state ->
+            val amount = Money.parseOrNull(state.amountText)
+            when {
+                state.amountText.isBlank() -> state.copy(amountText = "", isAmountError = false)
+                amount == null -> state.copy(isAmountError = true)
+                else -> state.copy(amountText = amount.toString(asCurrency = false), isAmountError = false)
+            }
+        }
     }
 }

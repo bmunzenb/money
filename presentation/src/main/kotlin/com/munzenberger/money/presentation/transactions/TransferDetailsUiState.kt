@@ -12,4 +12,12 @@ data class TransferDetailsUiState(
     val existingTransfer: LoadState<TransferEntry> = LoadState.Loading,
     /** The transfer's number, such as a check number: the saved number once the transfer is loaded. */
     val number: String = "",
+    /**
+     * The text in the amount field: once the transfer is loaded, the saved amount as it changes the balance of the
+     * transfer entry's account, the one whose register the transfer was opened from. That's the negation of the entry's
+     * amount, which is from the transaction's account. It may not be a valid amount while the user is typing.
+     */
+    val amountText: String = "",
+    /** Whether [amountText] should be shown as not a valid amount; only set once the user leaves the field. */
+    val isAmountError: Boolean = false,
 )

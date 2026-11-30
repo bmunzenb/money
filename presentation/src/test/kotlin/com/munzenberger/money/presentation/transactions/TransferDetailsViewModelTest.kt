@@ -28,6 +28,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransferDetailsViewModelTest {
@@ -86,6 +88,19 @@ class TransferDetailsViewModelTest {
 
         assertEquals(LoadState.Loaded(existingTransfer), viewModel.state.value.existingTransfer)
         assertEquals("1042", viewModel.state.value.number)
+        assertEquals(Money(100).toString(asCurrency = false), viewModel.state.value.amountText)
+    }
+
+    @Test
+    fun `a transfer's amount is shown from the transfer's account, without an error`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("lots")
+        viewModel.onAmountFocusLost()
+
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(amount = Money(123450)))))
+
+        assertEquals(Money(-123450).toString(asCurrency = false), viewModel.state.value.amountText)
+        assertFalse(viewModel.state.value.isAmountError)
     }
 
     @Test
@@ -145,5 +160,78 @@ class TransferDetailsViewModelTest {
         viewModel.onNumberChange("1043")
 
         assertEquals("1043", viewModel.state.value.number)
+    }
+
+    @Test
+    fun `onAmountChange sets the amount text`() {
+        val viewModel = viewModel()
+
+        viewModel.onAmountChange("12.5")
+
+        assertEquals("12.5", viewModel.state.value.amountText)
+    }
+
+    @Test
+    fun `onAmountChange doesn't show an error while typing`() {
+        val viewModel = viewModel()
+
+        viewModel.onAmountChange("lots")
+
+        assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `onAmountFocusLost reformats a valid amount`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("1234.5")
+
+        viewModel.onAmountFocusLost()
+
+        assertEquals(Money(123450).toString(asCurrency = false), viewModel.state.value.amountText)
+        assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `onAmountFocusLost shows an error for an invalid amount and keeps the text`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("lots")
+
+        viewModel.onAmountFocusLost()
+
+        assertEquals("lots", viewModel.state.value.amountText)
+        assertTrue(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `onAmountFocusLost clears a blank amount without an error`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("  ")
+
+        viewModel.onAmountFocusLost()
+
+        assertEquals("", viewModel.state.value.amountText)
+        assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `onAmountChange keeps an amount error while the text is still invalid`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("lots")
+        viewModel.onAmountFocusLost()
+
+        viewModel.onAmountChange("lots of")
+
+        assertTrue(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `onAmountChange clears an amount error once the text is valid`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("lots")
+        viewModel.onAmountFocusLost()
+
+        viewModel.onAmountChange("12")
+
+        assertFalse(viewModel.state.value.isAmountError)
     }
 }
