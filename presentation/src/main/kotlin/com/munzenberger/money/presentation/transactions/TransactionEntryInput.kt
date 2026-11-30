@@ -1,11 +1,8 @@
 package com.munzenberger.money.presentation.transactions
 
+import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.Money
-import com.munzenberger.money.data.api.transaction.CategoryEntry
-import com.munzenberger.money.data.api.transaction.TransactionEntry
-import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
-import com.munzenberger.money.data.api.transaction.TransferEntry
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -20,9 +17,14 @@ data class TransactionEntryInput @OptIn(ExperimentalUuidApi::class) constructor(
     val categoryText: String = "",
     /** The category or transfer account matching [categoryText], or null if the text is blank or for a new category. */
     val category: TransactionCategory? = null,
+    /** Whether the row should be shown as missing a category; only set once the user tries to save. */
+    val isCategoryError: Boolean = false,
     /** The text in the amount field, as a positive amount; the form's [TransactionType] gives the sign. */
     val amountText: String = "",
-    /** Whether [amountText] was left as text that isn't a valid amount, so it's shown as an error. */
+    /**
+     * Whether [amountText] should be shown as invalid: set once the user leaves the field with text that isn't a valid
+     * amount, or tries to save without a valid amount.
+     */
     val isAmountError: Boolean = false,
     val memo: String = "",
     /** The transfer's number. Only used when [category] is a transfer. */
@@ -42,43 +44,5 @@ fun List<TransactionEntryInput>.total(): Money? {
     } catch (_: ArithmeticException) {
         // Too large to fit in a Money.
         null
-    }
-}
-
-/**
- * The entries to save for the transaction with [transactionId], in the rows' order, each with a new id. Amounts are
- * negated for a [TransactionType.Decrease]. Blank memos and transfer numbers are saved as null, and a transfer with
- * no status gets [newTransferStatus].
- *
- * Returns null if any row has no category or an amount that isn't a valid amount, since the transaction can't be
- * saved until each one does.
- */
-fun List<TransactionEntryInput>.toEntries(
-    transactionId: TransactionId,
-    type: TransactionType,
-    newTransferStatus: TransactionStatus,
-): List<TransactionEntry>? = mapIndexed { index, input ->
-    val category = input.category ?: return null
-    val amount = Money.parseOrNull(input.amountText) ?: return null
-    val signedAmount = if (type == TransactionType.Decrease) -amount else amount
-    val memo = input.memo.ifBlank { null }
-
-    when (category) {
-        is TransactionCategory.Category -> CategoryEntry(
-            transactionId = transactionId,
-            categoryId = category.category.category.id,
-            amount = signedAmount,
-            memo = memo,
-            orderInTransaction = index,
-        )
-        is TransactionCategory.Transfer -> TransferEntry(
-            transactionId = transactionId,
-            accountId = category.account.id,
-            amount = signedAmount,
-            number = input.transferNumber.ifBlank { null },
-            memo = memo,
-            status = input.transferStatus ?: newTransferStatus,
-            orderInTransaction = index,
-        )
     }
 }

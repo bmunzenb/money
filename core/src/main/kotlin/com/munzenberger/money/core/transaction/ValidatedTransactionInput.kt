@@ -1,0 +1,126 @@
+package com.munzenberger.money.core.transaction
+
+import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.data.api.transaction.CategoryEntry
+import com.munzenberger.money.data.api.transaction.Transaction
+import com.munzenberger.money.data.api.transaction.TransactionEntry
+import com.munzenberger.money.data.api.transaction.TransactionId
+import com.munzenberger.money.data.api.transaction.TransactionStatus
+import com.munzenberger.money.data.api.transaction.TransferEntry
+import kotlinx.datetime.LocalDate
+
+/** A [TransactionInput] that's been validated: either the transaction to write, or why it can't be written. */
+internal sealed interface ValidatedTransactionInput {
+    /**
+     * The transaction's values, ready to write, and [newPayee], the payee to add along with it, or null if the
+     * transaction has an existing one or none. Its status isn't part of the input, so the transaction and its entries
+     * are built once it's known, by [toTransaction] and [toEntries].
+     */
+    data class Valid(
+        val accountId: AccountId,
+        val payee: Payee?,
+        val newPayee: Payee?,
+        val date: LocalDate,
+        val number: String?,
+        val memo: String?,
+        val entries: List<ValidEntry>,
+    ) : ValidatedTransactionInput
+
+    data class Invalid(val errors: Set<TransactionInputError>) : ValidatedTransactionInput
+}
+
+/** An entry's values, ready to write: its [amount] is signed for the transaction's type, and blank text is null. */
+internal data class ValidEntry(
+    val target: TransactionEntryTarget,
+    val amount: Money,
+    val memo: String?,
+    val transferNumber: String?,
+    val transferStatus: TransactionStatus?,
+)
+
+/**
+ * Validates this input and, if it's valid, turns it into the values to write: text is trimmed, and blank optional
+ * values are left out. A payee named in [TransactionInput.payeeName] that isn't an existing payee becomes a new one for
+ * the transaction. Each entry's amount is negated for a [TransactionType.Decrease], since the repository stores how
+ * much each entry changes the account's balance by.
+ */
+internal fun TransactionInput.validate(): ValidatedTransactionInput {
+    val amounts = entries.map { Money.parseOrNull(it.amount) }
+    val errors = buildSet {
+        if (accountId == null) add(TransactionInputError.MissingAccount)
+        entries.forEachIndexed { index, entry ->
+            if (entry.target == null) add(TransactionInputError.MissingEntryCategory(index))
+            if (amounts[index] == null) add(TransactionInputError.InvalidEntryAmount(index))
+        }
+    }
+    if (errors.isNotEmpty() || accountId == null) return ValidatedTransactionInput.Invalid(errors)
+
+    val newPayee = payeeName.trim()
+        .takeIf { payee == null && it.isNotEmpty() }
+        ?.let { Payee(name = it) }
+
+    val validEntries = entries.mapIndexed { index, entry ->
+        val amount = checkNotNull(amounts[index])
+        ValidEntry(
+            target = checkNotNull(entry.target),
+            amount = if (type == TransactionType.Decrease) -amount else amount,
+            memo = entry.memo.trim().ifEmpty { null },
+            transferNumber = entry.transferNumber.trim().ifEmpty { null },
+            transferStatus = entry.transferStatus,
+        )
+    }
+
+    return ValidatedTransactionInput.Valid(
+        accountId = accountId,
+        payee = payee ?: newPayee,
+        newPayee = newPayee,
+        date = date,
+        number = number.trim().ifEmpty { null },
+        memo = memo.trim().ifEmpty { null },
+        entries = validEntries,
+    )
+}
+
+/** The transaction with [transactionId] and [status]. */
+internal fun ValidatedTransactionInput.Valid.toTransaction(
+    transactionId: TransactionId,
+    status: TransactionStatus,
+) = Transaction(
+    id = transactionId,
+    accountId = accountId,
+    payeeId = payee?.id,
+    date = date,
+    number = number,
+    memo = memo,
+    status = status,
+)
+
+/**
+ * The entries of the transaction with [transactionId], in order, each with a new id. A transfer without a status gets
+ * [newTransferStatus].
+ */
+internal fun ValidatedTransactionInput.Valid.toEntries(
+    transactionId: TransactionId,
+    newTransferStatus: TransactionStatus,
+): List<TransactionEntry> = entries.mapIndexed { index, entry ->
+    when (val target = entry.target) {
+        is TransactionEntryTarget.Category -> CategoryEntry(
+            transactionId = transactionId,
+            categoryId = target.categoryId,
+            amount = entry.amount,
+            memo = entry.memo,
+            orderInTransaction = index,
+        )
+        is TransactionEntryTarget.Transfer -> TransferEntry(
+            transactionId = transactionId,
+            accountId = target.accountId,
+            amount = entry.amount,
+            number = entry.transferNumber,
+            memo = entry.memo,
+            status = entry.transferStatus ?: newTransferStatus,
+            orderInTransaction = index,
+        )
+    }
+}

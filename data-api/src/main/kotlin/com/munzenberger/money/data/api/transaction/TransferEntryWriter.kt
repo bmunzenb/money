@@ -12,6 +12,9 @@ interface TransferEntryWriter {
     fun update(transferEntry: TransferEntry)
 
     fun removeById(transferEntryId: TransferEntryId)
+
+    /** Removes every transfer entry of the transaction with [transactionId]. */
+    fun removeTransferEntriesByTransactionId(transactionId: TransactionId)
 }
 
 fun TransferEntryWriter.remove(transferEntry: TransferEntry) {

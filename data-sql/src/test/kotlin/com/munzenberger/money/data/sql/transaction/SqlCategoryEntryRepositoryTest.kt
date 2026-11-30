@@ -389,4 +389,29 @@ class SqlCategoryEntryRepositoryTest {
         repository.remove(categoryEntry)
         assertTrue(repository.categoryEntriesByTransactionId(transactionId).first().isEmpty())
     }
+
+    @Test
+    fun `removeCategoryEntriesByTransactionId removes only that transaction's category entries`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val transactionId1 = createTransaction(database, dispatcher, accountId)
+        val transactionId2 = createTransaction(database, dispatcher, accountId)
+        val categoryId = createCategory(database, dispatcher)
+        val repository = createRepository(database, dispatcher)
+        val entry1 = CategoryEntry(
+            transactionId = transactionId1,
+            categoryId = categoryId,
+            amount = Money(1000),
+            orderInTransaction = 0,
+        )
+        val entry2 = entry1.copy(id = CategoryEntryId(), amount = Money(2000), orderInTransaction = 1)
+        val otherEntry = entry1.copy(id = CategoryEntryId(), transactionId = transactionId2)
+        repository.add(entry1)
+        repository.add(entry2)
+        repository.add(otherEntry)
+        repository.removeCategoryEntriesByTransactionId(transactionId1)
+        assertTrue(repository.categoryEntriesByTransactionId(transactionId1).first().isEmpty())
+        assertEquals(listOf(otherEntry), repository.categoryEntriesByTransactionId(transactionId2).first())
+    }
 }

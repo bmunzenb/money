@@ -1,4 +1,4 @@
-package com.munzenberger.money.presentation.transactions
+package com.munzenberger.money.core.transaction
 
 import com.munzenberger.money.data.api.Money
 

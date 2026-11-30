@@ -41,3 +41,6 @@ UPDATE TransferEntry SET transaction_id = ?, account_id = ?, amount = ?, number 
 
 deleteById:
 DELETE FROM TransferEntry WHERE id = ?;
+
+deleteByTransactionId:
+DELETE FROM TransferEntry WHERE transaction_id = ?;

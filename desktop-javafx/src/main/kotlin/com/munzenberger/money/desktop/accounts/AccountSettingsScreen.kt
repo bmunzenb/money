@@ -18,9 +18,9 @@ import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.accounts.AccountSettingsUiState
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
-import com.munzenberger.money.presentation.accounts.SaveState
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import javafx.geometry.Insets
 import javafx.scene.control.Button

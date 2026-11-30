@@ -4,7 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.CategoryWithParent
 import com.munzenberger.money.core.category.GetCategoriesUseCase
+import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
+import com.munzenberger.money.core.transaction.SaveTransactionResult
+import com.munzenberger.money.core.transaction.TransactionEntryTarget
+import com.munzenberger.money.core.transaction.TransactionInput
+import com.munzenberger.money.core.transaction.TransactionInputError
+import com.munzenberger.money.core.transaction.TransactionType
+import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.account.AccountId
@@ -16,10 +23,12 @@ import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import com.munzenberger.money.presentation.state.loadedOrNull
 import com.munzenberger.money.presentation.state.toLoadState
@@ -47,6 +56,8 @@ class TransactionDetailsViewModel(
     private val route: Route.TransactionFormRoute,
     private val repositoryController: MoneyRepositoryController,
     private val navigator: Navigator,
+    private val createTransaction: CreateTransactionUseCase,
+    private val updateTransaction: UpdateTransactionUseCase,
     private val getTransaction: GetTransactionUseCase,
     private val getCategories: GetCategoriesUseCase,
     // Formats each category as the UI shows it, to find the one the user picked from its text.
@@ -185,7 +196,7 @@ class TransactionDetailsViewModel(
     }
 
     fun onAccountChange(account: Account) {
-        _state.update { it.copy(account = account) }
+        _state.update { it.copy(account = account, isAccountError = false) }
     }
 
     fun onPayeeNameChange(payeeName: String) {
@@ -220,7 +231,14 @@ class TransactionDetailsViewModel(
     fun onEntryCategoryChange(key: Uuid, categoryText: String) {
         _state.update { state ->
             val category = state.categories.loadedOrEmpty.matching(categoryText)
-            state.withEntry(key) { it.copy(categoryText = categoryText, category = category) }
+            // Clear the error as soon as a category is selected.
+            state.withEntry(key) {
+                it.copy(
+                    categoryText = categoryText,
+                    category = category,
+                    isCategoryError = it.isCategoryError && category == null,
+                )
+            }
         }
     }
 
@@ -283,7 +301,43 @@ class TransactionDetailsViewModel(
         return firstOrNull { categoryFormatter.format(it).equals(text, ignoreCase = true) }
     }
 
+    /**
+     * Saves the transaction and its entries, then goes back. If any of the fields aren't valid, they're shown as errors
+     * instead, and if the transaction can't be written, the form stays open to try again. Does nothing until the form
+     * is ready, or while it's already saving.
+     */
+    fun onSaveClick() {
+        val current = _state.value
+        val entries = current.entries.loadedOrNull
+        if (!current.isFormReady || entries == null || current.saveState == SaveState.Saving) return
+
+        val repository = repositoryController.repository
+        if (repository == null) {
+            _state.update { it.copy(saveState = SaveState.Failed) }
+            return
+        }
+
+        _state.update { it.copy(saveState = SaveState.Saving) }
+
+        viewModelScope.launch {
+            val input = current.toTransactionInput(entries)
+            val existingTransaction = current.existingTransaction?.loadedOrNull?.transaction
+            val result = if (existingTransaction == null) {
+                createTransaction(repository, input)
+            } else {
+                updateTransaction(repository, existingTransaction.id, input, existingTransaction.status)
+            }
+            when (result) {
+                is SaveTransactionResult.Success -> navigator.back(from = route)
+                is SaveTransactionResult.Invalid -> _state.update { it.withErrors(result.errors, entries) }
+                is SaveTransactionResult.Failure -> _state.update { it.copy(saveState = SaveState.Failed) }
+            }
+        }
+    }
+
+    // Leaving while saving would drop the save's result, so the user stays until it finishes.
     fun onBackClick() {
+        if (_state.value.saveState == SaveState.Saving) return
         navigator.back(from = route)
     }
 
@@ -354,6 +408,52 @@ private fun List<TransactionEntryInput>.withEntryMoved(key: Uuid, by: Int): List
     if (index < 0 || newIndex !in indices) return this
     return toMutableList().apply { add(newIndex, removeAt(index)) }
 }
+
+/**
+ * This state with the fields in [errors] shown as invalid, and saving finished. Each entry's errors are for the row at
+ * its index in [savedEntries], the rows as they were saved, and are matched to the rows by key.
+ */
+private fun TransactionDetailsUiState.withErrors(
+    errors: Set<TransactionInputError>,
+    savedEntries: List<TransactionEntryInput>,
+): TransactionDetailsUiState {
+    val categoryErrorKeys = errors.filterIsInstance<TransactionInputError.MissingEntryCategory>()
+        .mapNotNull { savedEntries.getOrNull(it.index)?.key }
+        .toSet()
+    val amountErrorKeys = errors.filterIsInstance<TransactionInputError.InvalidEntryAmount>()
+        .mapNotNull { savedEntries.getOrNull(it.index)?.key }
+        .toSet()
+    return copy(isAccountError = TransactionInputError.MissingAccount in errors, saveState = SaveState.Idle)
+        .withEntries { entries ->
+            entries.map {
+                it.copy(isCategoryError = it.key in categoryErrorKeys, isAmountError = it.key in amountErrorKeys)
+            }
+        }
+}
+
+/** The values to save from this state, with [entries] as its split. */
+private fun TransactionDetailsUiState.toTransactionInput(entries: List<TransactionEntryInput>) = TransactionInput(
+    accountId = account?.id,
+    payeeName = payeeName,
+    payee = payee,
+    date = date,
+    type = type,
+    number = number,
+    memo = memo,
+    entries = entries.map { it.toEntryInput() },
+)
+
+private fun TransactionEntryInput.toEntryInput() = TransactionInput.Entry(
+    target = when (val category = category) {
+        is TransactionCategory.Category -> TransactionEntryTarget.Category(category.category.category.id)
+        is TransactionCategory.Transfer -> TransactionEntryTarget.Transfer(category.account.id)
+        null -> null
+    },
+    amount = amountText,
+    memo = memo,
+    transferNumber = transferNumber,
+    transferStatus = transferStatus,
+)
 
 /** This state with its rows changed by [transform]. Unchanged if the entries aren't loaded. */
 private fun TransactionDetailsUiState.withEntries(
