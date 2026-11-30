@@ -13,6 +13,7 @@ import javafx.collections.ObservableList
 import javafx.event.EventHandler
 import javafx.geometry.Pos
 import javafx.scene.Node
+import javafx.scene.control.SelectionMode
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableView
 import javafx.scene.control.TextField
@@ -116,6 +117,9 @@ internal class TransactionSplitTable(
         columns.setAll(categoryColumn, memoColumn, amountColumn)
         // The rows follow the form's order, so they aren't sortable.
         columns.forEach { it.isSortable = false }
+        // The buttons beside the table and editing act on one row, and the selection follows that row by key, so only
+        // one row can be selected. It's the default, but set here since the table relies on it.
+        selectionModel.selectionMode = SelectionMode.SINGLE
 
         sceneProperty().addListener { _, oldScene, newScene ->
             oldScene?.focusOwnerProperty()?.removeListener(focusOwnerListener)
