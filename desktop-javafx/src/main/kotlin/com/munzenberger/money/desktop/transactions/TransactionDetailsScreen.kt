@@ -116,6 +116,7 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     // split changes nothing.
     private val categoryComboBox = AutoCompleteComboBox<String>().apply {
         maxWidth = Double.MAX_VALUE
+        promptText = strings.getString("required_prompt")
         editor.textProperty().addListener { _, _, categoryText ->
             viewModel.state.value.singleEntry?.let { viewModel.onEntryCategoryChange(it.key, categoryText) }
         }
@@ -137,6 +138,7 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     // render sets for a split changes nothing.
     private val amountField = TextField().apply {
         maxWidth = AMOUNT_MAX_WIDTH
+        promptText = strings.getString("required_prompt")
         textProperty().addListener { _, _, amountText ->
             viewModel.state.value.singleEntry?.let { viewModel.onEntryAmountChange(it.key, amountText) }
         }
