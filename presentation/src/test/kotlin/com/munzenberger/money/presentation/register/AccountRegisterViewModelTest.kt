@@ -5,6 +5,7 @@ import com.munzenberger.money.core.register.AccountRegister
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
+import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
@@ -32,6 +33,8 @@ import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.preferences.forAccount
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.map
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -75,6 +78,9 @@ class AccountRegisterViewModelTest {
     // Emits no entries unless a test stubs them, so the entries stay loading.
     private val getAccountRegister = mockk<GetAccountRegisterUseCase> {
         every { this@mockk(any(), any(), any(), any()) } returns emptyFlow()
+    }
+    private val deleteTransaction = mockk<DeleteTransactionUseCase> {
+        coEvery { this@mockk(any(), any()) } returns Result.success(Unit)
     }
     private val navigator = Navigator()
     private val preferencesNode = InMemoryPreferences()
@@ -121,6 +127,7 @@ class AccountRegisterViewModelTest {
             Route.AccountRegister(account.id),
             fixture.controller,
             getAccountRegister,
+            deleteTransaction,
             navigator,
             preferences,
         )
@@ -674,5 +681,23 @@ class AccountRegisterViewModelTest {
             listOf(Route.AccountRegister(account.id), Route.TransferDetails(transferEntryId)),
             navigator.backStack.value,
         )
+    }
+
+    @Test
+    fun `onDeleteTransactionClick deletes the transaction from the open repository`() = runTest {
+        val transactionId = TransactionId()
+
+        viewModel().onDeleteTransactionClick(transactionId)
+        runCurrent()
+
+        coVerify { deleteTransaction(repository, transactionId) }
+    }
+
+    @Test
+    fun `onDeleteTransactionClick does nothing while no repository is open`() = runTest {
+        viewModel(connect = false).onDeleteTransactionClick(TransactionId())
+        runCurrent()
+
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
     }
 }

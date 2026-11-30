@@ -9,6 +9,7 @@ import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.demo.PopulateDemoDataUseCase
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.transaction.CreateTransactionUseCase
+import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
 import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
 import com.munzenberger.money.presentation.AppViewModel
@@ -41,6 +42,7 @@ val presentationModule = module {
     factory { GetAccountUseCase() }
     factory { UpdateAccountUseCase() }
     factory { CreateTransactionUseCase() }
+    factory { DeleteTransactionUseCase() }
     factory { UpdateTransactionUseCase() }
     factory { GetTransactionUseCase() }
     factory { GetCategoriesUseCase() }
@@ -55,6 +57,6 @@ val presentationModule = module {
     viewModel { AppNavigationRailViewModel(get()) }
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }
-    viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get()) }
+    viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
 }

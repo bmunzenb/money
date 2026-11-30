@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
+import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.preferences.UserPreferences
@@ -21,11 +23,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class AccountRegisterViewModel(
     private val route: Route.AccountRegister,
-    repositoryController: MoneyRepositoryController,
+    private val repositoryController: MoneyRepositoryController,
     getAccountRegister: GetAccountRegisterUseCase,
+    private val deleteTransaction: DeleteTransactionUseCase,
     private val navigator: Navigator,
     preferences: UserPreferences,
 ) : ViewModel() {
@@ -107,5 +111,15 @@ class AccountRegisterViewModel(
 
     fun onTransferClick(transferEntryId: TransferEntryId) {
         navigator.navigate { add(Route.TransferDetails(transferEntryId)) }
+    }
+
+    /**
+     * Deletes the transaction with [transactionId], along with its entries. The register follows the repository, so it
+     * drops the transaction once it's deleted. Does nothing while no repository is open; a failed delete is logged by
+     * the use case and otherwise leaves the register as it was.
+     */
+    fun onDeleteTransactionClick(transactionId: TransactionId) {
+        val repository = repositoryController.repository ?: return
+        viewModelScope.launch { deleteTransaction(repository, transactionId) }
     }
 }
