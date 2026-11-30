@@ -1,6 +1,7 @@
 package com.munzenberger.money.desktop.transactions
 
 import com.munzenberger.money.desktop.components.FormGrid
+import com.munzenberger.money.desktop.components.LoadStateContainer
 import com.munzenberger.money.desktop.components.setTextIfChanged
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
@@ -33,17 +34,21 @@ class TransferDetailsScreen(
     // The fields take the form's extra height.
     private val form = VBox(Spacing.CONTROL_SPACING, fields).apply {
         setVgrow(fields, Priority.ALWAYS)
+    }
+
+    private val content = LoadStateContainer(form, strings.getString("transfer_load_error_message")).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 
     init {
         prefWidth = PREF_WIDTH
         padding = Insets(Spacing.SCREEN_PADDING)
-        children.setAll(form)
+        children.setAll(content)
         scope.collect(viewModel.state, ::render)
     }
 
     private fun render(state: TransferDetailsUiState) {
+        content.setLoadState(state.existingTransfer)
         numberField.setTextIfChanged(state.number)
     }
 

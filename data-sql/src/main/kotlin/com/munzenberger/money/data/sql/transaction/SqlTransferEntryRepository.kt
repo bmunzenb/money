@@ -2,6 +2,7 @@ package com.munzenberger.money.data.sql.transaction
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -20,6 +21,12 @@ internal class SqlTransferEntryRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : TransferEntryRepository, TransferEntryWriter {
+
+    override fun transferEntryById(transferEntryId: TransferEntryId): Flow<TransferEntry?> =
+        database.transferEntryQueries
+            .selectById(transferEntryId.value, ::mapTransferEntry)
+            .asFlow()
+            .mapToOneOrNull(context)
 
     override fun transferEntriesByTransactionId(transactionId: TransactionId): Flow<List<TransferEntry>> =
         database.transferEntryQueries

@@ -24,6 +24,8 @@ import com.munzenberger.money.data.sql.createTestDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -31,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -75,6 +78,71 @@ class SqlTransferEntryRepositoryTest {
         val transactionId = createTransaction(database, dispatcher, accountId)
         val repository = createRepository(database, dispatcher)
         assertTrue(repository.transferEntriesByTransactionId(transactionId).first().isEmpty())
+    }
+
+    @Test
+    fun `transferEntryById emits null when no transfer entry has the id`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val transactionId = createTransaction(database, dispatcher, accountId)
+        val repository = createRepository(database, dispatcher)
+        repository.add(
+            TransferEntry(
+                transactionId = transactionId,
+                accountId = accountId,
+                amount = Money(1000),
+                status = unreconciled,
+                orderInTransaction = 0,
+            )
+        )
+        assertNull(repository.transferEntryById(TransferEntryId()).first())
+    }
+
+    @Test
+    fun `transferEntryById emits the transfer entry with the id`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val transactionId = createTransaction(database, dispatcher, accountId)
+        val repository = createRepository(database, dispatcher)
+        val transferEntry = TransferEntry(
+            transactionId = transactionId,
+            accountId = accountId,
+            amount = Money(-500),
+            number = "1001",
+            memo = "Transfer",
+            status = cleared,
+            orderInTransaction = 0,
+        )
+        repository.add(transferEntry)
+        repository.add(transferEntry.copy(id = TransferEntryId(), number = "1002", orderInTransaction = 1))
+        assertEquals(transferEntry, repository.transferEntryById(transferEntry.id).first())
+    }
+
+    @Test
+    fun `transferEntryById re-emits when the transfer entry is updated and null when it's removed`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val transactionId = createTransaction(database, dispatcher, accountId)
+        val repository = createRepository(database, dispatcher)
+        val transferEntry = TransferEntry(
+            transactionId = transactionId,
+            accountId = accountId,
+            amount = Money(1000),
+            status = unreconciled,
+            orderInTransaction = 0,
+        )
+        repository.add(transferEntry)
+        val emissions = mutableListOf<TransferEntry?>()
+        backgroundScope.launch(dispatcher) {
+            repository.transferEntryById(transferEntry.id).toList(emissions)
+        }
+        val updated = transferEntry.copy(number = "1003", status = cleared)
+        repository.update(updated)
+        repository.removeById(transferEntry.id)
+        assertEquals(listOf(transferEntry, updated, null), emissions)
     }
 
     @Test
