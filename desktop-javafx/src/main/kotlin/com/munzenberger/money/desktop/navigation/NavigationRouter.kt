@@ -7,6 +7,7 @@ import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.desktop.transactions.TransactionDetailsScreen
 import com.munzenberger.money.desktop.transactions.TransactionSplitScreen
+import com.munzenberger.money.desktop.transactions.TransferDetailsScreen
 import com.munzenberger.money.desktop.welcome.WelcomeScreen
 import com.munzenberger.money.presentation.navigation.Route
 import javafx.geometry.Insets
@@ -39,8 +40,8 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
             Destination.Dialog(screen, strings.getString("transaction_split_title"), screen::onCloseRequest)
         }
         is Route.TransferDetails -> Destination.Dialog(
-            placeholderScreen(route),
-            strings.getString("transfer_details_title")
+            TransferDetailsScreen(scope, route),
+            strings.getString("transfer_details_title"),
         )
         Route.Portfolio -> Destination.Screen(placeholderScreen(route))
         Route.Schedule -> Destination.Screen(placeholderScreen(route))

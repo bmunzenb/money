@@ -18,6 +18,21 @@ CREATE INDEX TransferEntry_transaction_id ON TransferEntry (transaction_id);
 
 CREATE INDEX TransferEntry_account_id ON TransferEntry (account_id);
 
+selectById:
+SELECT
+    TransferEntry.id AS id,
+    TransferEntry.transaction_id AS transaction_id,
+    TransferEntry.account_id AS account_id,
+    TransferEntry.amount AS amount,
+    TransferEntry.number AS number,
+    TransferEntry.memo AS memo,
+    TransactionStatus.id AS status_id,
+    TransactionStatus.value AS status_value,
+    TransferEntry.order_in_transaction AS order_in_transaction
+FROM TransferEntry
+JOIN TransactionStatus ON TransferEntry.status_id = TransactionStatus.id
+WHERE TransferEntry.id = ?;
+
 selectByTransactionId:
 SELECT
     TransferEntry.id AS id,

@@ -11,6 +11,7 @@ import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
+import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
 import com.munzenberger.money.presentation.AppViewModel
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
@@ -25,6 +26,7 @@ import com.munzenberger.money.presentation.rail.AppNavigationRailViewModel
 import com.munzenberger.money.presentation.register.AccountRegisterViewModel
 import com.munzenberger.money.presentation.toolbar.AppToolbarViewModel
 import com.munzenberger.money.presentation.transactions.TransactionDetailsViewModel
+import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import com.munzenberger.money.presentation.welcome.WelcomeViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -45,6 +47,7 @@ val presentationModule = module {
     factory { DeleteTransactionUseCase() }
     factory { UpdateTransactionUseCase() }
     factory { GetTransactionUseCase() }
+    factory { GetTransferEntryUseCase() }
     factory { GetCategoriesUseCase() }
     factory { PopulateDemoDataUseCase() }
 
@@ -59,4 +62,5 @@ val presentationModule = module {
     viewModel { AppMenuBarViewModel(get()) }
     viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> TransferDetailsViewModel(params.get(), get(), get()) }
 }
