@@ -71,12 +71,13 @@
 }
 
 /*
- * Gives negative amounts and error messages in a focused table's selected row the row's text color too, rather than
- * the error color, so they show on the selection. An unfocused table's light selection keeps the error color, which
- * shows on it. Negative amounts keep their parentheses either way.
+ * Gives negative amounts, error messages and the split dialog's invalid amounts in a focused table's selected row the
+ * row's text color too, rather than the error color, so they show on the selection. An unfocused table's light
+ * selection keeps the error color, which shows on it. Negative amounts keep their parentheses either way.
  */
 .table-view:focused > .virtual-flow > .clipped-container > .sheet > .table-row-cell:filled:selected .balance-amount:negative,
-.table-view:focused > .virtual-flow > .clipped-container > .sheet > .table-row-cell:filled:selected .error-message {
+.table-view:focused > .virtual-flow > .clipped-container > .sheet > .table-row-cell:filled:selected .error-message,
+.table-view:focused > .virtual-flow > .clipped-container > .sheet > .table-row-cell:filled:selected .table-cell.amount-column:error {
     -fx-text-fill: -fx-text-background-color;
 }
 
