@@ -5,6 +5,7 @@ import com.munzenberger.money.core.register.AccountRegister
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
+import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
@@ -32,6 +33,8 @@ import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.preferences.forAccount
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.map
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -75,6 +78,9 @@ class AccountRegisterViewModelTest {
     // Emits no entries unless a test stubs them, so the entries stay loading.
     private val getAccountRegister = mockk<GetAccountRegisterUseCase> {
         every { this@mockk(any(), any(), any(), any()) } returns emptyFlow()
+    }
+    private val deleteTransaction = mockk<DeleteTransactionUseCase> {
+        coEvery { this@mockk(any(), any()) } returns Result.success(Unit)
     }
     private val navigator = Navigator()
     private val preferencesNode = InMemoryPreferences()
@@ -121,6 +127,7 @@ class AccountRegisterViewModelTest {
             Route.AccountRegister(account.id),
             fixture.controller,
             getAccountRegister,
+            deleteTransaction,
             navigator,
             preferences,
         )
@@ -674,5 +681,66 @@ class AccountRegisterViewModelTest {
             listOf(Route.AccountRegister(account.id), Route.TransferDetails(transferEntryId)),
             navigator.backStack.value,
         )
+    }
+
+    @Test
+    fun `onDeleteTransactionClick asks to confirm deleting the transaction`() = runTest {
+        val transactionId = TransactionId()
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(transactionId)
+            runCurrent()
+            assertEquals(transactionId, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `onDeleteTransactionConfirm deletes the pending transaction from the open repository`() = runTest {
+        val transactionId = TransactionId()
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(transactionId)
+            viewModel.onDeleteTransactionConfirm()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 1) { deleteTransaction(repository, transactionId) }
+    }
+
+    @Test
+    fun `onDeleteTransactionConfirm does nothing without a pending deletion`() = runTest {
+        viewModel().onDeleteTransactionConfirm()
+        runCurrent()
+
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `onDeleteTransactionConfirm deletes nothing while no repository is open`() = runTest {
+        val viewModel = viewModel(connect = false)
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(TransactionId())
+            viewModel.onDeleteTransactionConfirm()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `onDeleteTransactionDismiss clears the pending deletion without deleting it`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(TransactionId())
+            viewModel.onDeleteTransactionDismiss()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
     }
 }

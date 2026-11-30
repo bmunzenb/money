@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
+import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.preferences.UserPreferences
@@ -21,11 +23,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class AccountRegisterViewModel(
     private val route: Route.AccountRegister,
-    repositoryController: MoneyRepositoryController,
+    private val repositoryController: MoneyRepositoryController,
     getAccountRegister: GetAccountRegisterUseCase,
+    private val deleteTransaction: DeleteTransactionUseCase,
     private val navigator: Navigator,
     preferences: UserPreferences,
 ) : ViewModel() {
@@ -36,6 +40,8 @@ class AccountRegisterViewModel(
     private val dateFilter = MutableStateFlow(accountPreferences.registerFilters.dateFilter)
 
     private val statusFilter = MutableStateFlow(accountPreferences.registerFilters.statusFilter)
+
+    private val pendingDeletion = MutableStateFlow<TransactionId?>(null)
 
     // Starts with nothing loaded, so the selected filters show before the register arrives, and while no repository is
     // open, since combine waits for all of its flows to emit.
@@ -60,13 +66,16 @@ class AccountRegisterViewModel(
      *
      * The register's entries and ending balance keep the repository's signs for every account, and the state's
      * showsBalanceOwed and balance say to show a liability's balances as the amount owed.
+     *
+     * The pending deletion is the transaction waiting for the user to confirm deleting it, if any.
      */
     val state: StateFlow<AccountRegisterUiState> = combine(
         dateFilter,
         statusFilter,
+        pendingDeletion,
         register,
-    ) { dateFilter, statusFilter, register ->
-        register.copy(dateFilter = dateFilter, statusFilter = statusFilter)
+    ) { dateFilter, statusFilter, pendingDeletion, register ->
+        register.copy(dateFilter = dateFilter, statusFilter = statusFilter, pendingDeletion = pendingDeletion)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(),
@@ -107,5 +116,28 @@ class AccountRegisterViewModel(
 
     fun onTransferClick(transferEntryId: TransferEntryId) {
         navigator.navigate { add(Route.TransferDetails(transferEntryId)) }
+    }
+
+    /** Asks the user to confirm deleting the transaction with [transactionId], by setting the pending deletion. */
+    fun onDeleteTransactionClick(transactionId: TransactionId) {
+        pendingDeletion.value = transactionId
+    }
+
+    /**
+     * Deletes the pending deletion's transaction, along with its entries, once the user confirms it. The register
+     * follows the repository, so it drops the transaction once it's deleted. The pending deletion is cleared even if
+     * no repository is open, when nothing is deleted. A failed delete is logged by the use case and otherwise leaves
+     * the register as it was.
+     */
+    fun onDeleteTransactionConfirm() {
+        val transactionId = pendingDeletion.value ?: return
+        pendingDeletion.value = null
+        val repository = repositoryController.repository ?: return
+        viewModelScope.launch { deleteTransaction(repository, transactionId) }
+    }
+
+    /** Clears the pending deletion without deleting it, when the user cancels. */
+    fun onDeleteTransactionDismiss() {
+        pendingDeletion.value = null
     }
 }
