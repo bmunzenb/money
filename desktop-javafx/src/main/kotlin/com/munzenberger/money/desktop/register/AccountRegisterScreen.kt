@@ -116,12 +116,16 @@ class AccountRegisterScreen(
     private val emptyMessage = Label(strings.getString("register_empty_message"))
 
     // Takes the rest of the screen's height.
-    private val registerTable = AccountRegisterTable(preferences, onEntryClick = { entry ->
-        when (entry) {
-            is RegisterEntry.Transaction -> viewModel.onTransactionClick(entry.transactionId)
-            is RegisterEntry.Transfer -> viewModel.onTransferClick(entry.transferEntryId)
-        }
-    }).apply {
+    private val registerTable = AccountRegisterTable(
+        preferences,
+        onEntryClick = { entry ->
+            when (entry) {
+                is RegisterEntry.Transaction -> viewModel.onTransactionClick(entry.transactionId)
+                is RegisterEntry.Transfer -> viewModel.onTransferClick(entry.transferEntryId)
+            }
+        },
+        onDeleteTransactionClick = viewModel::onDeleteTransactionClick,
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 
@@ -130,6 +134,11 @@ class AccountRegisterScreen(
     private val accountBalance = AccountBalanceView(strings.getString("register_balance_label")).apply {
         styleClass += "total-balance"
     }
+
+    private val deleteTransactionAlert = DeleteTransactionAlert(
+        onConfirm = viewModel::onDeleteTransactionConfirm,
+        onDismiss = viewModel::onDeleteTransactionDismiss,
+    )
 
     init {
         padding = Insets(Spacing.SCREEN_PADDING)
@@ -164,5 +173,7 @@ class AccountRegisterScreen(
         )
 
         accountBalance.render(state.balance)
+
+        deleteTransactionAlert.render(state.pendingDeletion, scene?.window)
     }
 }

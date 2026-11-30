@@ -2,6 +2,7 @@ package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
@@ -20,6 +21,7 @@ import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
+import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
@@ -42,11 +44,14 @@ import java.time.LocalDate
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
  *
- * Double-clicking an entry's row, or choosing See Details from its context menu, calls [onEntryClick] with the entry.
+ * Double-clicking an entry's row, or choosing Open Details from its context menu, calls [onEntryClick] with the entry.
+ * A transaction's context menu also has Delete Transaction, which calls [onDeleteTransactionClick] with its id to ask
+ * the user to confirm deleting it; a transfer's doesn't, since it's an entry of another account's transaction.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
     private val onEntryClick: (RegisterEntry) -> Unit,
+    private val onDeleteTransactionClick: (TransactionId) -> Unit,
 ) : TableView<RegisterEntry>() {
 
     private val numberColumn = column(id = "number", titleKey = "register_number_column_title") {
@@ -149,13 +154,24 @@ class AccountRegisterTable(
     // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
     // menu and shows their entry's details on a double click.
     private inner class AccountRegisterTableRow : TableRow<RegisterEntry>() {
-        // Shows the details of the entry in the row. The row reuses it for whichever entry it shows.
-        private val entryContextMenu = ContextMenu(
-            MenuItem(strings.getString("register_entry_menu_item_title")).apply {
-                styleClass += "default-menu-item"
-                setOnAction { item?.let(onEntryClick) }
+        // The row reuses its menus for whichever entry it shows: a transfer's shows its details, and a transaction's
+        // can also delete it.
+        private val transferContextMenu = ContextMenu(detailsMenuItem())
+
+        private val transactionContextMenu = ContextMenu(
+            detailsMenuItem(),
+            SeparatorMenuItem(),
+            MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
+                setOnAction {
+                    (item as? RegisterEntry.Transaction)?.let { onDeleteTransactionClick(it.transactionId) }
+                }
             },
         )
+
+        private fun detailsMenuItem() = MenuItem(strings.getString("register_entry_menu_item_title")).apply {
+            styleClass += "default-menu-item"
+            setOnAction { item?.let(onEntryClick) }
+        }
 
         init {
             setOnMouseClicked { event ->
@@ -171,7 +187,12 @@ class AccountRegisterTable(
                 FUTURE_PSEUDO_CLASS,
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
-            contextMenu = if (item != null && !empty) entryContextMenu else null
+            contextMenu = when {
+                empty -> null
+                item is RegisterEntry.Transaction -> transactionContextMenu
+                item is RegisterEntry.Transfer -> transferContextMenu
+                else -> null
+            }
         }
     }
 

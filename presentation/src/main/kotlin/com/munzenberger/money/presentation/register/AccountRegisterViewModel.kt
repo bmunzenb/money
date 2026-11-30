@@ -41,6 +41,8 @@ class AccountRegisterViewModel(
 
     private val statusFilter = MutableStateFlow(accountPreferences.registerFilters.statusFilter)
 
+    private val pendingDeletion = MutableStateFlow<TransactionId?>(null)
+
     // Starts with nothing loaded, so the selected filters show before the register arrives, and while no repository is
     // open, since combine waits for all of its flows to emit.
     private val register = repositoryController
@@ -64,13 +66,16 @@ class AccountRegisterViewModel(
      *
      * The register's entries and ending balance keep the repository's signs for every account, and the state's
      * showsBalanceOwed and balance say to show a liability's balances as the amount owed.
+     *
+     * The pending deletion is the transaction waiting for the user to confirm deleting it, if any.
      */
     val state: StateFlow<AccountRegisterUiState> = combine(
         dateFilter,
         statusFilter,
+        pendingDeletion,
         register,
-    ) { dateFilter, statusFilter, register ->
-        register.copy(dateFilter = dateFilter, statusFilter = statusFilter)
+    ) { dateFilter, statusFilter, pendingDeletion, register ->
+        register.copy(dateFilter = dateFilter, statusFilter = statusFilter, pendingDeletion = pendingDeletion)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(),
@@ -113,13 +118,26 @@ class AccountRegisterViewModel(
         navigator.navigate { add(Route.TransferDetails(transferEntryId)) }
     }
 
-    /**
-     * Deletes the transaction with [transactionId], along with its entries. The register follows the repository, so it
-     * drops the transaction once it's deleted. Does nothing while no repository is open; a failed delete is logged by
-     * the use case and otherwise leaves the register as it was.
-     */
+    /** Asks the user to confirm deleting the transaction with [transactionId], by setting the pending deletion. */
     fun onDeleteTransactionClick(transactionId: TransactionId) {
+        pendingDeletion.value = transactionId
+    }
+
+    /**
+     * Deletes the pending deletion's transaction, along with its entries, once the user confirms it. The register
+     * follows the repository, so it drops the transaction once it's deleted. The pending deletion is cleared even if
+     * no repository is open, when nothing is deleted. A failed delete is logged by the use case and otherwise leaves
+     * the register as it was.
+     */
+    fun onDeleteTransactionConfirm() {
+        val transactionId = pendingDeletion.value ?: return
+        pendingDeletion.value = null
         val repository = repositoryController.repository ?: return
         viewModelScope.launch { deleteTransaction(repository, transactionId) }
+    }
+
+    /** Clears the pending deletion without deleting it, when the user cancels. */
+    fun onDeleteTransactionDismiss() {
+        pendingDeletion.value = null
     }
 }

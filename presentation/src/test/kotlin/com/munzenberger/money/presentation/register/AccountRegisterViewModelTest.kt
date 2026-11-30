@@ -684,20 +684,63 @@ class AccountRegisterViewModelTest {
     }
 
     @Test
-    fun `onDeleteTransactionClick deletes the transaction from the open repository`() = runTest {
+    fun `onDeleteTransactionClick asks to confirm deleting the transaction`() = runTest {
         val transactionId = TransactionId()
+        val viewModel = viewModel()
 
-        viewModel().onDeleteTransactionClick(transactionId)
-        runCurrent()
-
-        coVerify { deleteTransaction(repository, transactionId) }
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(transactionId)
+            runCurrent()
+            assertEquals(transactionId, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
     }
 
     @Test
-    fun `onDeleteTransactionClick does nothing while no repository is open`() = runTest {
-        viewModel(connect = false).onDeleteTransactionClick(TransactionId())
+    fun `onDeleteTransactionConfirm deletes the pending transaction from the open repository`() = runTest {
+        val transactionId = TransactionId()
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(transactionId)
+            viewModel.onDeleteTransactionConfirm()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 1) { deleteTransaction(repository, transactionId) }
+    }
+
+    @Test
+    fun `onDeleteTransactionConfirm does nothing without a pending deletion`() = runTest {
+        viewModel().onDeleteTransactionConfirm()
         runCurrent()
 
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `onDeleteTransactionConfirm deletes nothing while no repository is open`() = runTest {
+        val viewModel = viewModel(connect = false)
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(TransactionId())
+            viewModel.onDeleteTransactionConfirm()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
+        coVerify(exactly = 0) { deleteTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `onDeleteTransactionDismiss clears the pending deletion without deleting it`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            viewModel.onDeleteTransactionClick(TransactionId())
+            viewModel.onDeleteTransactionDismiss()
+            runCurrent()
+            assertEquals(null, expectMostRecentItem().pendingDeletion)
+        }
         coVerify(exactly = 0) { deleteTransaction(any(), any()) }
     }
 }
