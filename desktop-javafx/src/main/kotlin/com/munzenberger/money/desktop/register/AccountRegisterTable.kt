@@ -25,6 +25,7 @@ import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import javafx.scene.input.KeyCode
 import javafx.scene.input.MouseButton
 import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
@@ -44,7 +45,8 @@ import java.time.LocalDate
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
  *
- * Double-clicking an entry's row, or choosing Open Details from its context menu, calls [onEntryClick] with the entry.
+ * Double-clicking an entry's row, pressing Enter while it's selected, or choosing Open Details from its context menu,
+ * calls [onEntryClick] with the entry.
  * A transaction's context menu also has Delete Transaction, which calls [onDeleteTransactionClick] with its id to ask
  * the user to confirm deleting it; a transfer's doesn't, since it's an entry of another account's transaction.
  */
@@ -114,6 +116,15 @@ class AccountRegisterTable(
         )
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
         setRowFactory { AccountRegisterTableRow() }
+        // Opens the selected entry's details on Enter, as a double click does.
+        setOnKeyPressed { event ->
+            if (event.code == KeyCode.ENTER) {
+                selectionModel.selectedItem?.let {
+                    onEntryClick(it)
+                    event.consume()
+                }
+            }
+        }
     }
 
     /**
