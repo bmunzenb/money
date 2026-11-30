@@ -47,6 +47,7 @@ class TransferDetailsViewModelTest {
         accountId = AccountId(),
         amount = Money(-100),
         number = "1042",
+        memo = "To savings",
         status = unreconciled,
         orderInTransaction = 0,
     )
@@ -89,6 +90,17 @@ class TransferDetailsViewModelTest {
         assertEquals(LoadState.Loaded(existingTransfer), viewModel.state.value.existingTransfer)
         assertEquals("1042", viewModel.state.value.number)
         assertEquals(Money(100).toString(asCurrency = false), viewModel.state.value.amountText)
+        assertEquals("To savings", viewModel.state.value.memo)
+    }
+
+    @Test
+    fun `a transfer without a memo has an empty memo once it's loaded`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onMemoChange("Typed")
+
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(memo = null))))
+
+        assertEquals("", viewModel.state.value.memo)
     }
 
     @Test
@@ -160,6 +172,15 @@ class TransferDetailsViewModelTest {
         viewModel.onNumberChange("1043")
 
         assertEquals("1043", viewModel.state.value.number)
+    }
+
+    @Test
+    fun `onMemoChange sets the memo`() {
+        val viewModel = viewModel()
+
+        viewModel.onMemoChange("Monthly savings")
+
+        assertEquals("Monthly savings", viewModel.state.value.memo)
     }
 
     @Test

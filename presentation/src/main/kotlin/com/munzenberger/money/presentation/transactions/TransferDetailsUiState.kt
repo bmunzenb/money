@@ -20,4 +20,6 @@ data class TransferDetailsUiState(
     val amountText: String = "",
     /** Whether [amountText] should be shown as not a valid amount; only set once the user leaves the field. */
     val isAmountError: Boolean = false,
+    /** The transfer entry's memo: the saved memo once the transfer is loaded. */
+    val memo: String = "",
 )

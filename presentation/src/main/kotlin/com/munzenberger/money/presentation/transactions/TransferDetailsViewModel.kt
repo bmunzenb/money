@@ -44,12 +44,17 @@ class TransferDetailsViewModel(
                 // The entry's amount is from the transaction's account, so it's negated for the transfer's account.
                 amountText = (-transfer.amount).toString(asCurrency = false),
                 isAmountError = false,
+                memo = transfer.memo.orEmpty(),
             )
         }
     }
 
     fun onNumberChange(number: String) {
         _state.update { it.copy(number = number) }
+    }
+
+    fun onMemoChange(memo: String) {
+        _state.update { it.copy(memo = memo) }
     }
 
     fun onAmountChange(amountText: String) {

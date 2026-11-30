@@ -40,6 +40,10 @@ class TransferDetailsScreen(
 
     private val amountError = errorLabel(strings.getString("transaction_amount_error_message"))
 
+    private val memoField = TextField().apply {
+        textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
+    }
+
     private val fields = FormGrid().apply {
         addField(strings.getString("transaction_number_label"), numberField)
         addField(
@@ -47,6 +51,7 @@ class TransferDetailsScreen(
             amountField,
             amountField.withError(amountError),
         )
+        addField(strings.getString("transaction_memo_label"), memoField)
     }
 
     // The fields take the form's extra height.
@@ -71,6 +76,7 @@ class TransferDetailsScreen(
         amountField.setTextIfChanged(state.amountText)
         amountField.setError(state.isAmountError)
         amountError.setShown(state.isAmountError)
+        memoField.setTextIfChanged(state.memo)
     }
 
     private companion object {
