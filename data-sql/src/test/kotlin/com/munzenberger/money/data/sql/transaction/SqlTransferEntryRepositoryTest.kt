@@ -324,4 +324,29 @@ class SqlTransferEntryRepositoryTest {
         repository.remove(transferEntry)
         assertTrue(repository.transferEntriesByTransactionId(transactionId).first().isEmpty())
     }
+
+    @Test
+    fun `removeTransferEntriesByTransactionId removes only that transaction's transfer entries`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val transactionId1 = createTransaction(database, dispatcher, accountId)
+        val transactionId2 = createTransaction(database, dispatcher, accountId)
+        val repository = createRepository(database, dispatcher)
+        val entry1 = TransferEntry(
+            transactionId = transactionId1,
+            accountId = accountId,
+            amount = Money(1000),
+            status = unreconciled,
+            orderInTransaction = 0,
+        )
+        val entry2 = entry1.copy(id = TransferEntryId(), amount = Money(2000), orderInTransaction = 1)
+        val otherEntry = entry1.copy(id = TransferEntryId(), transactionId = transactionId2)
+        repository.add(entry1)
+        repository.add(entry2)
+        repository.add(otherEntry)
+        repository.removeTransferEntriesByTransactionId(transactionId1)
+        assertTrue(repository.transferEntriesByTransactionId(transactionId1).first().isEmpty())
+        assertEquals(listOf(otherEntry), repository.transferEntriesByTransactionId(transactionId2).first())
+    }
 }

@@ -4,6 +4,7 @@ import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.bank.Bank
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import java.util.Currency
 
 /** The account form, for adding a new account or editing an existing one. */
@@ -46,14 +47,12 @@ data class AccountSettingsUiState(
     /** Whether the fields can be shown: always for a new account, or once the account being edited is loaded. */
     val isFormReady: Boolean
         get() = existingAccount == null || existingAccount is LoadState.Loaded
-}
 
-enum class SaveState {
-    Idle,
-
-    /** The account is being written to the repository; the form can't be edited until it's done. */
-    Saving,
-
-    /** The account was valid, but couldn't be written. The form can be edited and saved again. */
-    Failed,
+    /**
+     * Whether the account can be saved: once the form is ready, while it isn't already saving. The banks must have
+     * finished loading too, so a typed financial institution's name is matched to an existing bank rather than added
+     * again as a new one.
+     */
+    val canSave: Boolean
+        get() = isFormReady && banks !is LoadState.Loading && saveState != SaveState.Saving
 }

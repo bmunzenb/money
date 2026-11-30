@@ -12,6 +12,9 @@ interface CategoryEntryWriter {
     fun update(categoryEntry: CategoryEntry)
 
     fun removeById(categoryEntryId: CategoryEntryId)
+
+    /** Removes every category entry of the transaction with [transactionId]. */
+    fun removeCategoryEntriesByTransactionId(transactionId: TransactionId)
 }
 
 fun CategoryEntryWriter.remove(categoryEntry: CategoryEntry) {

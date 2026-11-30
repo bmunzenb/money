@@ -21,6 +21,7 @@ import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -30,6 +31,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -422,8 +424,10 @@ class AccountSettingsViewModelTest {
     }
 
     @Test
-    fun `saving fails without an open repository`() {
+    fun `saving fails without an open repository`() = runTest {
+        fixture.connect(repository())
         val viewModel = viewModel()
+        fixture.controller.close()
 
         viewModel.onSaveClick()
 
@@ -764,5 +768,39 @@ class AccountSettingsViewModelTest {
 
         assertTrue(viewModel.state.value.isNameError)
         assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `onSaveClick is ignored while the banks are loading`() = runTest {
+        fixture.connect(repository(banks = MutableSharedFlow()))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertFalse(viewModel.state.value.canSave)
+        coVerify(exactly = 0) { createAccount(any(), any()) }
+    }
+
+    @Test
+    fun `saving a financial institution's name fails when the banks couldn't be loaded`() = runTest {
+        fixture.connect(repository(banks = failingFlow()))
+        val viewModel = viewModel()
+        viewModel.onBankNameChange("First Bank")
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { createAccount(any(), any()) }
+    }
+
+    @Test
+    fun `saving without a financial institution works when the banks couldn't be loaded`() = runTest {
+        coEvery { createAccount(any(), any()) } returns SaveAccountResult.Invalid(emptySet())
+        fixture.connect(repository(banks = failingFlow()))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        coVerify { createAccount(any(), any()) }
     }
 }

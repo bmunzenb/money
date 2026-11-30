@@ -18,9 +18,9 @@ import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.accounts.AccountSettingsUiState
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
-import com.munzenberger.money.presentation.accounts.SaveState
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import javafx.geometry.Insets
 import javafx.scene.control.Button
@@ -163,7 +163,7 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
         // The form is locked while saving, so what's saved is what's on screen.
         val isSaving = state.saveState == SaveState.Saving
         fields.isDisable = isSaving
-        saveButton.isDisable = isSaving || !state.isFormReady
+        saveButton.isDisable = !state.canSave
         cancelButton.isDisable = isSaving
         footer.setProgressShown(isSaving)
         saveError.setShown(state.saveState == SaveState.Failed)

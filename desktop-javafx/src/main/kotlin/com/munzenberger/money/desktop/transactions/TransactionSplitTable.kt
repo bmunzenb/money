@@ -61,7 +61,8 @@ internal class TransactionSplitTable(
     // Shared by the rows' combo boxes, so they all list the same categories.
     private val categoryTexts: ObservableList<String> = FXCollections.observableArrayList()
 
-    // Picks a category or transfer account from the list, or takes a new category's typed name, as the form's does.
+    // Picks a category or transfer account from the list, or takes a new category's typed name, as the form's does. A
+    // row whose category couldn't be saved is shown as an error.
     private val categoryColumn = entryColumn(id = "category", titleKey = "split_category_column_title").apply {
         setCellFactory {
             val comboBox = AutoCompleteComboBox<String>().apply { items = categoryTexts }
@@ -71,6 +72,7 @@ internal class TransactionSplitTable(
                 editor = comboBox.editor,
                 textOf = { it.categoryText },
                 onTextChange = onCategoryChange,
+                isError = { it.categoryError != null },
             )
         }
     }

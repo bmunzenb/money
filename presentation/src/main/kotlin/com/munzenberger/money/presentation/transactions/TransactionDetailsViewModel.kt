@@ -4,22 +4,34 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.CategoryWithParent
 import com.munzenberger.money.core.category.GetCategoriesUseCase
+import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
+import com.munzenberger.money.core.transaction.SaveTransactionResult
+import com.munzenberger.money.core.transaction.SavedTransfer
+import com.munzenberger.money.core.transaction.TransactionEntryTarget
+import com.munzenberger.money.core.transaction.TransactionInput
+import com.munzenberger.money.core.transaction.TransactionInputError
+import com.munzenberger.money.core.transaction.TransactionType
+import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.today
 import com.munzenberger.money.data.api.transaction.CategoryEntry
+import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import com.munzenberger.money.presentation.state.loadedOrNull
 import com.munzenberger.money.presentation.state.toLoadState
@@ -47,6 +59,8 @@ class TransactionDetailsViewModel(
     private val route: Route.TransactionFormRoute,
     private val repositoryController: MoneyRepositoryController,
     private val navigator: Navigator,
+    private val createTransaction: CreateTransactionUseCase,
+    private val updateTransaction: UpdateTransactionUseCase,
     private val getTransaction: GetTransactionUseCase,
     private val getCategories: GetCategoriesUseCase,
     // Formats each category as the UI shows it, to find the one the user picked from its text.
@@ -140,6 +154,7 @@ class TransactionDetailsViewModel(
                 type = type,
                 number = transaction.transaction.number.orEmpty(),
                 memo = transaction.transaction.memo.orEmpty(),
+                isCleared = transaction.transaction.isCleared,
                 entries = LoadState.Loaded(entries),
             ).withInitialAccount()
         }
@@ -184,8 +199,28 @@ class TransactionDetailsViewModel(
         )
     }
 
+    /**
+     * Selects [account]. A row shown as transferring to the transaction's own account no longer does once the account
+     * changes. A transaction cleared in one account hasn't cleared in another, so changing from one account to another
+     * unchecks it, and changing back to the saved transaction's account puts back whether it was saved as cleared.
+     * Choosing the first account keeps it as the user set it.
+     */
     fun onAccountChange(account: Account) {
-        _state.update { it.copy(account = account) }
+        _state.update { state ->
+            val previousAccount = state.account
+            if (account.id == previousAccount?.id) return@update state.copy(isAccountError = false)
+            val savedTransaction = state.existingTransaction?.loadedOrNull?.transaction
+            val isCleared = when {
+                previousAccount == null -> state.isCleared
+                else -> savedTransaction?.takeIf { it.accountId == account.id }?.isCleared ?: false
+            }
+            state.copy(account = account, isAccountError = false, isCleared = isCleared).withEntries { entries ->
+                entries.map {
+                    val isOwnAccountError = it.categoryError == EntryCategoryError.TransferToOwnAccount
+                    if (isOwnAccountError) it.copy(categoryError = null) else it
+                }
+            }
+        }
     }
 
     fun onPayeeNameChange(payeeName: String) {
@@ -212,6 +247,10 @@ class TransactionDetailsViewModel(
         _state.update { it.copy(memo = memo) }
     }
 
+    fun onClearedChange(isCleared: Boolean) {
+        _state.update { it.copy(isCleared = isCleared) }
+    }
+
     /**
      * Sets the entry with [key]'s category text, and selects the category or transfer account shown as [categoryText],
      * ignoring case and surrounding whitespace. Text that doesn't match one of the categories is kept, as a new
@@ -220,13 +259,26 @@ class TransactionDetailsViewModel(
     fun onEntryCategoryChange(key: Uuid, categoryText: String) {
         _state.update { state ->
             val category = state.categories.loadedOrEmpty.matching(categoryText)
-            state.withEntry(key) { it.copy(categoryText = categoryText, category = category) }
+            // A missing category's error clears as soon as one is selected, and a transfer to the transaction's own
+            // account's as soon as the category changes.
+            state.withEntry(key) { entry ->
+                val keepsError = when (entry.categoryError) {
+                    EntryCategoryError.Missing -> category == null
+                    EntryCategoryError.TransferToOwnAccount -> category == entry.category
+                    null -> false
+                }
+                entry.copy(
+                    categoryText = categoryText,
+                    category = category,
+                    categoryError = entry.categoryError.takeIf { keepsError },
+                )
+            }
         }
     }
 
     fun onEntryAmountChange(key: Uuid, amountText: String) {
         _state.update { state ->
-            state.withEntry(key) {
+            state.copy(isTotalError = false).withEntry(key) {
                 // Clear the error as soon as the text becomes valid, but don't show one while still typing.
                 it.copy(
                     amountText = amountText,
@@ -260,7 +312,7 @@ class TransactionDetailsViewModel(
      */
     fun onRemoveEntryClick(key: Uuid) {
         _state.update { state ->
-            state.withEntries { entries ->
+            state.copy(isTotalError = false).withEntries { entries ->
                 entries.filterNot { it.key == key }.ifEmpty { listOf(TransactionEntryInput()) }
             }
         }
@@ -283,7 +335,45 @@ class TransactionDetailsViewModel(
         return firstOrNull { categoryFormatter.format(it).equals(text, ignoreCase = true) }
     }
 
+    /**
+     * Saves the transaction and its entries, then goes back. If any of the fields aren't valid, they're shown as errors
+     * instead, and if the transaction can't be written, the form stays open to try again. Does nothing until the form
+     * is ready, or while it's already saving.
+     */
+    fun onSaveClick() {
+        val current = _state.value
+        val entries = current.entries.loadedOrNull
+        if (!current.canSave || entries == null) return
+
+        // Without the existing payees, a typed name can't be matched to one, so saving would add a duplicate.
+        val isPayeeUnmatchable = current.payees is LoadState.Error && current.payeeName.isNotBlank()
+        val repository = repositoryController.repository
+        if (repository == null || isPayeeUnmatchable) {
+            _state.update { it.copy(saveState = SaveState.Failed) }
+            return
+        }
+
+        _state.update { it.copy(saveState = SaveState.Saving) }
+
+        viewModelScope.launch {
+            val input = current.toTransactionInput(entries)
+            val existingTransaction = current.existingTransaction?.loadedOrNull?.transaction
+            val result = if (existingTransaction == null) {
+                createTransaction(repository, input)
+            } else {
+                updateTransaction(repository, existingTransaction, input)
+            }
+            when (result) {
+                is SaveTransactionResult.Success -> navigator.back(from = route)
+                is SaveTransactionResult.Invalid -> _state.update { it.withErrors(result.errors, entries) }
+                is SaveTransactionResult.Failure -> _state.update { it.copy(saveState = SaveState.Failed) }
+            }
+        }
+    }
+
+    // Leaving while saving would drop the save's result, so the user stays until it finishes.
     fun onBackClick() {
+        if (_state.value.saveState == SaveState.Saving) return
         navigator.back(from = route)
     }
 
@@ -355,6 +445,67 @@ private fun List<TransactionEntryInput>.withEntryMoved(key: Uuid, by: Int): List
     return toMutableList().apply { add(newIndex, removeAt(index)) }
 }
 
+/**
+ * This state with the fields in [errors] shown as invalid, and saving finished. Each entry's errors are for the row at
+ * its index in [savedEntries], the rows as they were saved, and are matched to the rows by key.
+ */
+private fun TransactionDetailsUiState.withErrors(
+    errors: Set<TransactionInputError>,
+    savedEntries: List<TransactionEntryInput>,
+): TransactionDetailsUiState {
+    // The form always keeps at least one row, so it never has NoEntries to show.
+    val categoryErrors = mutableMapOf<Uuid, EntryCategoryError>()
+    val amountErrorKeys = mutableSetOf<Uuid>()
+    errors.forEach { error ->
+        when (error) {
+            is TransactionInputError.MissingEntryCategory ->
+                savedEntries.getOrNull(error.index)?.let { categoryErrors[it.key] = EntryCategoryError.Missing }
+            is TransactionInputError.TransferToOwnAccount ->
+                savedEntries.getOrNull(error.index)?.let {
+                    categoryErrors[it.key] = EntryCategoryError.TransferToOwnAccount
+                }
+            is TransactionInputError.InvalidEntryAmount ->
+                savedEntries.getOrNull(error.index)?.let { amountErrorKeys += it.key }
+            TransactionInputError.MissingAccount, TransactionInputError.NoEntries,
+            TransactionInputError.TotalOutOfRange -> Unit
+        }
+    }
+    return copy(
+        isAccountError = TransactionInputError.MissingAccount in errors,
+        isTotalError = TransactionInputError.TotalOutOfRange in errors,
+        saveState = SaveState.Idle,
+    )
+        .withEntries { entries ->
+            entries.map {
+                it.copy(categoryError = categoryErrors[it.key], isAmountError = it.key in amountErrorKeys)
+            }
+        }
+}
+
+/** The values to save from this state, with [entries] as its split. */
+private fun TransactionDetailsUiState.toTransactionInput(entries: List<TransactionEntryInput>) = TransactionInput(
+    accountId = account?.id,
+    payeeName = payeeName,
+    payee = payee,
+    date = date,
+    type = type,
+    number = number,
+    memo = memo,
+    isCleared = isCleared,
+    entries = entries.map { it.toEntryInput() },
+)
+
+private fun TransactionEntryInput.toEntryInput() = TransactionInput.Entry(
+    target = when (val category = category) {
+        is TransactionCategory.Category -> TransactionEntryTarget.Category(category.category.category.id)
+        is TransactionCategory.Transfer -> TransactionEntryTarget.Transfer(category.account.id)
+        null -> null
+    },
+    amount = amountText,
+    memo = memo,
+    savedTransfer = savedTransfer,
+)
+
 /** This state with its rows changed by [transform]. Unchanged if the entries aren't loaded. */
 private fun TransactionDetailsUiState.withEntries(
     transform: (List<TransactionEntryInput>) -> List<TransactionEntryInput>,
@@ -394,9 +545,12 @@ private fun TransactionEntry.toInput(
             category = accounts.find { it.id == accountId }?.let { TransactionCategory.Transfer(it) },
             amountText = amountText,
             memo = memo.orEmpty(),
-            transferNumber = number.orEmpty(),
-            transferStatus = status,
+            savedTransfer = SavedTransfer(accountId, number, status),
         )
     }
     return input.copy(categoryText = input.category?.let(categoryFormatter::format).orEmpty())
 }
+
+/** Whether this saved transaction was saved as cleared. */
+private val Transaction.isCleared: Boolean
+    get() = status.value == TransactionStatusConstant.Cleared

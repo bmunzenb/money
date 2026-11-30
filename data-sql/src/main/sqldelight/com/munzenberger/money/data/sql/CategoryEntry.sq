@@ -45,3 +45,6 @@ UPDATE CategoryEntry SET transaction_id = ?, category_id = ?, amount = ?, memo =
 
 deleteById:
 DELETE FROM CategoryEntry WHERE id = ?;
+
+deleteByTransactionId:
+DELETE FROM CategoryEntry WHERE transaction_id = ?;

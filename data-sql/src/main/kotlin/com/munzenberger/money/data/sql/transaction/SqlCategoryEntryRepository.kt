@@ -59,6 +59,10 @@ internal class SqlCategoryEntryRepository(
         database.categoryEntryQueries.deleteById(categoryEntryId.value)
     }
 
+    override fun removeCategoryEntriesByTransactionId(transactionId: TransactionId) {
+        database.categoryEntryQueries.deleteByTransactionId(transactionId.value)
+    }
+
     private fun mapCategoryEntry(
         id: Uuid,
         transactionId: Uuid,

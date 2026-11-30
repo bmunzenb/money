@@ -57,6 +57,10 @@ internal class SqlTransferEntryRepository(
         database.transferEntryQueries.deleteById(transferEntryId.value)
     }
 
+    override fun removeTransferEntriesByTransactionId(transactionId: TransactionId) {
+        database.transferEntryQueries.deleteByTransactionId(transactionId.value)
+    }
+
     private fun mapTransferEntry(
         id: Uuid,
         transactionId: Uuid,
