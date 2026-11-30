@@ -3,6 +3,8 @@ package com.munzenberger.money.desktop.transactions
 import com.munzenberger.money.desktop.components.setError
 import com.munzenberger.money.desktop.components.setTextIfChanged
 import com.munzenberger.money.presentation.transactions.TransactionEntryInput
+import javafx.beans.value.ChangeListener
+import javafx.beans.value.WeakChangeListener
 import javafx.scene.Node
 import javafx.scene.control.ComboBox
 import javafx.scene.control.ContentDisplay
@@ -46,6 +48,16 @@ internal class TransactionSplitFieldCell(
     // Whether the cell's row was selected when the mouse was pressed on it, before the press selected it.
     private var wasRowSelected = false
 
+    // The key of the entry the field has the focus for, so leaving it is passed on once, for that entry, even if the
+    // cell is reused for another entry while the field has the focus.
+    private var focusedKey: Uuid? = null
+
+    // Held by the cell, since the table holds it only weakly, so a cell the table discards can be collected.
+    private val editingRowListener = ChangeListener<TransactionSplitTable.EditingRow?> { _, _, editing ->
+        render()
+        if (editing != null && editing.key == key && editing.column == tableColumn) field.requestFocus()
+    }
+
     /** The key of the entry the cell shows, or null while it's empty. */
     val key: Uuid?
         get() = item?.key
@@ -59,13 +71,15 @@ internal class TransactionSplitFieldCell(
             if (!isUpdating) item?.let { onTextChange(it.key, text) }
         }
         field.focusedProperty().addListener { _, _, focused ->
-            if (!focused) item?.let { onFocusLost(it.key) }
+            if (focused) {
+                focusedKey = key
+            } else {
+                focusedKey?.let(onFocusLost)
+                focusedKey = null
+            }
         }
 
-        table.editingRow.addListener { _, _, editing ->
-            render()
-            if (editing != null && editing.key == key && editing.column == tableColumn) field.requestFocus()
-        }
+        table.editingRow.addListener(WeakChangeListener(editingRowListener))
 
         // A filter, so it runs before the table selects the row on the same press.
         addEventFilter(MouseEvent.MOUSE_PRESSED) { event ->
@@ -78,7 +92,9 @@ internal class TransactionSplitFieldCell(
             }
         }
         addEventHandler(MouseEvent.MOUSE_CLICKED) { event ->
-            if (event.button == MouseButton.PRIMARY && event.isStillSincePress && !isRowEditing) {
+            // The row must still be selected, since a click that unselects it, such as Ctrl+click, doesn't edit it.
+            val canEdit = tableRow?.isSelected == true && !isRowEditing
+            if (event.button == MouseButton.PRIMARY && event.isStillSincePress && canEdit) {
                 val isClickOnSelectedRow = event.clickCount == 1 && wasRowSelected
                 if (isClickOnSelectedRow || event.clickCount == 2) {
                     key?.let { table.startEditing(it, tableColumn) }
@@ -98,11 +114,21 @@ internal class TransactionSplitFieldCell(
             }
             event.consume()
         }
+
+        // A handler, so it only gets the keys the field leaves, such as a text field's Up and Down, which would
+        // otherwise go on to the table and select another row while this one is being edited. A combo box still uses
+        // them to step through its list.
+        addEventHandler(KeyEvent.KEY_PRESSED) { event ->
+            if (isRowEditing && event.code in ROW_NAVIGATION_KEYS) event.consume()
+        }
     }
 
     override fun updateItem(item: TransactionEntryInput?, empty: Boolean) {
-        val previousKey = this.item?.key
-        if (field.isFocused && previousKey != null && previousKey != item?.key) onFocusLost(previousKey)
+        val previousKey = focusedKey
+        if (previousKey != null && previousKey != item?.key) {
+            focusedKey = null
+            onFocusLost(previousKey)
+        }
 
         super.updateItem(item, empty)
         render()
@@ -136,6 +162,11 @@ internal class TransactionSplitFieldCell(
                 contentDisplay = ContentDisplay.TEXT_ONLY
             }
         }
+    }
+
+    private companion object {
+        // The keys the table moves its selection with.
+        val ROW_NAVIGATION_KEYS = setOf(KeyCode.UP, KeyCode.DOWN, KeyCode.PAGE_UP, KeyCode.PAGE_DOWN)
     }
 }
 

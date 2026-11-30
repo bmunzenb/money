@@ -43,7 +43,7 @@ internal class TransactionSplitTable(
     private val onCategoryChange: (key: Uuid, categoryText: String) -> Unit,
     private val onMemoChange: (key: Uuid, memo: String) -> Unit,
     private val onAmountChange: (key: Uuid, amountText: String) -> Unit,
-    onAmountFocusLost: (key: Uuid) -> Unit,
+    private val onAmountFocusLost: (key: Uuid) -> Unit,
 ) : TableView<TransactionSplitRow>() {
 
     /** The row being edited, and the column whose field takes the focus as editing starts; null while none is. */
@@ -174,6 +174,9 @@ internal class TransactionSplitTable(
             if (current.categoryText != before.categoryText) onCategoryChange(key, before.categoryText)
             if (current.memo != before.memo) onMemoChange(key, before.memo)
             if (current.amountText != before.amountText) onAmountChange(key, before.amountText)
+            // Putting back the amount's text doesn't put back its error, so an amount that was shown as an error is
+            // checked again, as leaving its field does.
+            if (before.isAmountError && !current.isAmountError) onAmountFocusLost(key)
         }
         stopEditing()
     }
