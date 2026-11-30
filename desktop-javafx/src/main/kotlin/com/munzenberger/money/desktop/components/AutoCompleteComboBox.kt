@@ -28,6 +28,15 @@ class AutoCompleteComboBox<T> : ComboBox<T>() {
         editor.textFormatter = TextFormatter<String>(::complete)
     }
 
+    // An editable combo box's skin gives its editor the focus, which shows the caret and the focused selection, only
+    // when the combo box's focus changes. One focused before its skin exists, such as the split table's, shown in a
+    // cell and focused straight away, would leave its editor without the focus, so its skin is created first. Applying
+    // CSS creates the skin once the combo box is in a scene, and does nothing before then.
+    override fun requestFocus() {
+        if (skin == null) applyCss()
+        super.requestFocus()
+    }
+
     // Covers every way of showing the list, such as clicking the arrow or pressing Alt+Down.
     override fun show() {
         if (!isReadOnly) super.show()
