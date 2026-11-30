@@ -1,21 +1,54 @@
 package com.munzenberger.money.desktop.transactions
 
+import com.munzenberger.money.desktop.components.FormGrid
+import com.munzenberger.money.desktop.components.setTextIfChanged
 import com.munzenberger.money.desktop.navigation.ScreenScope
+import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.transactions.TransferDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import javafx.geometry.Insets
+import javafx.scene.control.TextField
+import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
-/** The transfer details form, for the transfer entry at [Route.TransferDetails.transferEntryId]. Empty for now. */
+/** The transfer details form, for the transfer entry at [Route.TransferDetails.transferEntryId]. */
 class TransferDetailsScreen(
     scope: ScreenScope,
     route: Route.TransferDetails,
 ) : VBox(Spacing.CONTROL_SPACING) {
     private val viewModel: TransferDetailsViewModel = scope.viewModel { parametersOf(route) }
 
+    private val numberField = TextField().apply {
+        maxWidth = NUMBER_MAX_WIDTH
+        textProperty().addListener { _, _, number -> viewModel.onNumberChange(number) }
+    }
+
+    private val fields = FormGrid().apply {
+        addField(strings.getString("transaction_number_label"), numberField)
+    }
+
+    // The fields take the form's extra height.
+    private val form = VBox(Spacing.CONTROL_SPACING, fields).apply {
+        setVgrow(fields, Priority.ALWAYS)
+        setVgrow(this, Priority.ALWAYS)
+    }
+
     init {
+        prefWidth = PREF_WIDTH
         padding = Insets(Spacing.SCREEN_PADDING)
+        children.setAll(form)
+        scope.collect(viewModel.state, ::render)
+    }
+
+    private fun render(state: TransferDetailsUiState) {
+        numberField.setTextIfChanged(state.number)
+    }
+
+    private companion object {
+        const val PREF_WIDTH = 500.0
+        const val NUMBER_MAX_WIDTH = 150.0
     }
 }
