@@ -29,15 +29,21 @@ data class TransactionInput(
         /** The amount, as a positive amount; the transaction's [TransactionType] gives the sign. */
         val amount: String,
         val memo: String,
-        /** The transfer's number. Only used for a [TransactionEntryTarget.Transfer]. */
-        val transferNumber: String = "",
         /**
-         * The transfer's status, or null for a new transfer, which starts unreconciled. Only used for a
-         * [TransactionEntryTarget.Transfer].
+         * The transfer this entry was saved as, or null for a new entry or one saved with a category. Its number and
+         * status are kept while the entry still transfers to its account; otherwise the entry is saved as a new
+         * transfer, unreconciled and without a number, since a status belongs to the account it was reconciled in.
          */
-        val transferStatus: TransactionStatus? = null,
+        val savedTransfer: SavedTransfer? = null,
     )
 }
+
+/** A transfer as it was saved: to [accountId], with its [number] and [status]. */
+data class SavedTransfer(
+    val accountId: AccountId,
+    val number: String?,
+    val status: TransactionStatus,
+)
 
 /** What a transaction's entry is assigned to: a category, or another account to transfer to or from. */
 sealed interface TransactionEntryTarget {

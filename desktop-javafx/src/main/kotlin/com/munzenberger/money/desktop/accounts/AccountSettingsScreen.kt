@@ -163,7 +163,7 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
         // The form is locked while saving, so what's saved is what's on screen.
         val isSaving = state.saveState == SaveState.Saving
         fields.isDisable = isSaving
-        saveButton.isDisable = isSaving || !state.isFormReady
+        saveButton.isDisable = !state.canSave
         cancelButton.isDisable = isSaving
         footer.setProgressShown(isSaving)
         saveError.setShown(state.saveState == SaveState.Failed)

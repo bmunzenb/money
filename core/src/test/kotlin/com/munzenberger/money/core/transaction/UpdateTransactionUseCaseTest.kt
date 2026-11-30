@@ -6,7 +6,6 @@ import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.transaction.CategoryEntry
 import com.munzenberger.money.data.api.transaction.Transaction
-import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
@@ -29,10 +28,11 @@ class UpdateTransactionUseCaseTest {
     private val unreconciled = TransactionStatus(TransactionStatusId(1), TransactionStatusConstant.Unreconciled)
     private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
 
-    private val transactionId = TransactionId()
+    private val existingTransaction = Transaction(accountId = AccountId(), status = cleared)
+    private val transactionId = existingTransaction.id
 
     private val validInput = TransactionInput(
-        accountId = AccountId(),
+        accountId = existingTransaction.accountId,
         payeeName = "",
         payee = null,
         date = LocalDate(2026, 11, 30),
@@ -53,8 +53,8 @@ class UpdateTransactionUseCaseTest {
     private val updateTransaction = UpdateTransactionUseCase()
 
     @Test
-    fun `updates the transaction with the given id and status`() = runTest {
-        val result = updateTransaction(repository, transactionId, validInput, cleared)
+    fun `updates the existing transaction, keeping its status`() = runTest {
+        val result = updateTransaction(repository, existingTransaction, validInput)
 
         val transaction = slot<Transaction>()
         verify { writer.update(capture(transaction)) }
@@ -65,8 +65,17 @@ class UpdateTransactionUseCaseTest {
     }
 
     @Test
+    fun `a transaction moved to another account is unreconciled`() = runTest {
+        updateTransaction(repository, existingTransaction, validInput.copy(accountId = AccountId()))
+
+        val transaction = slot<Transaction>()
+        verify { writer.update(capture(transaction)) }
+        assertEquals(unreconciled, transaction.captured.status)
+    }
+
+    @Test
     fun `replaces the transaction's entries`() = runTest {
-        updateTransaction(repository, transactionId, validInput, cleared)
+        updateTransaction(repository, existingTransaction, validInput)
 
         verifyOrder {
             writer.removeCategoryEntriesByTransactionId(transactionId)

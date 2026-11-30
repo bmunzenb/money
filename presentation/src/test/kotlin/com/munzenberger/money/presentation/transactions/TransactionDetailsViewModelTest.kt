@@ -5,6 +5,7 @@ import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
 import com.munzenberger.money.core.transaction.SaveTransactionResult
+import com.munzenberger.money.core.transaction.SavedTransfer
 import com.munzenberger.money.core.transaction.TransactionEntryTarget
 import com.munzenberger.money.core.transaction.TransactionInput
 import com.munzenberger.money.core.transaction.TransactionInputError
@@ -280,8 +281,7 @@ class TransactionDetailsViewModelTest {
                     category = TransactionCategory.Transfer(everyday),
                     amountText = Money(1000).toString(asCurrency = false),
                     memo = "Move",
-                    transferNumber = "7",
-                    transferStatus = reconciled,
+                    savedTransfer = SavedTransfer(everyday.id, "7", reconciled),
                 ),
                 TransactionEntryInput(
                     key = entries[1].key,
@@ -1389,12 +1389,12 @@ class TransactionDetailsViewModelTest {
         viewModel.onSaveClick()
 
         coVerify { createTransaction(repository, any()) }
-        coVerify(exactly = 0) { updateTransaction(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { updateTransaction(any(), any(), any()) }
     }
 
     @Test
-    fun `onSaveClick updates an existing transaction, keeping its status`() = runTest {
-        coEvery { updateTransaction(any(), any(), any(), any()) } returns
+    fun `onSaveClick updates the existing transaction`() = runTest {
+        coEvery { updateTransaction(any(), any(), any()) } returns
             SaveTransactionResult.Success(savedTransaction())
         val repository = repository(accounts = flowOf(listOf(bills)))
         fixture.connect(repository)
@@ -1405,9 +1405,8 @@ class TransactionDetailsViewModelTest {
         coVerify {
             updateTransaction(
                 repository,
-                existingTransaction.id,
+                existingTransaction,
                 match { it.accountId == bills.id && it.memo == "Weekly shop" },
-                unreconciled,
             )
         }
         coVerify(exactly = 0) { createTransaction(any(), any()) }
@@ -1420,12 +1419,14 @@ class TransactionDetailsViewModelTest {
         viewModel.onSaveClick()
 
         assertEquals(SaveState.Idle, viewModel.state.value.saveState)
-        coVerify(exactly = 0) { updateTransaction(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { updateTransaction(any(), any(), any()) }
     }
 
     @Test
-    fun `saving fails without an open repository`() {
+    fun `saving fails without an open repository`() = runTest {
+        fixture.connect(repository())
         val viewModel = viewModel()
+        fixture.controller.close()
 
         viewModel.onSaveClick()
 
@@ -1440,10 +1441,12 @@ class TransactionDetailsViewModelTest {
                 TransactionInputError.MissingAccount,
                 TransactionInputError.MissingEntryCategory(0),
                 TransactionInputError.InvalidEntryAmount(1),
+                TransactionInputError.TransferToOwnAccount(2),
             )
         )
         fixture.connect(repository())
         val viewModel = viewModel()
+        viewModel.onAddEntryClick()
         viewModel.onAddEntryClick()
 
         viewModel.onSaveClick()
@@ -1451,8 +1454,11 @@ class TransactionDetailsViewModelTest {
         val state = viewModel.state.value
         val entries = state.entries.loadedOrNull!!
         assertTrue(state.isAccountError)
-        assertEquals(listOf(true, false), entries.map { it.isCategoryError })
-        assertEquals(listOf(false, true), entries.map { it.isAmountError })
+        assertEquals(
+            listOf(EntryCategoryError.Missing, null, EntryCategoryError.TransferToOwnAccount),
+            entries.map { it.categoryError },
+        )
+        assertEquals(listOf(false, true, false), entries.map { it.isAmountError })
         assertEquals(SaveState.Idle, state.saveState)
     }
 
@@ -1468,7 +1474,7 @@ class TransactionDetailsViewModelTest {
         viewModel.onSaveClick()
 
         assertFalse(viewModel.state.value.isAccountError)
-        assertTrue(viewModel.entry.isCategoryError)
+        assertEquals(EntryCategoryError.Missing, viewModel.entry.categoryError)
         assertFalse(viewModel.entry.isAmountError)
     }
 
@@ -1495,10 +1501,111 @@ class TransactionDetailsViewModelTest {
         val key = viewModel.entry.key
 
         viewModel.onEntryCategoryChange(key, "Foo")
-        assertTrue(viewModel.entry.isCategoryError)
+        assertEquals(EntryCategoryError.Missing, viewModel.entry.categoryError)
 
         viewModel.onEntryCategoryChange(key, "Food")
-        assertFalse(viewModel.entry.isCategoryError)
+        assertNull(viewModel.entry.categoryError)
+    }
+
+    @Test
+    fun `changing the category clears a transfer to the transaction's own account error`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns
+            SaveTransactionResult.Invalid(setOf(TransactionInputError.TransferToOwnAccount(0)))
+        fixture.connect(repository(accounts = flowOf(listOf(everyday, bills)), categories = flowOf(listOf(food))))
+        val viewModel = viewModel(newTransactionRoute)
+        val key = viewModel.entry.key
+        viewModel.onEntryCategoryChange(key, "everyday")
+        viewModel.onSaveClick()
+
+        viewModel.onEntryCategoryChange(key, "EVERYDAY")
+        assertEquals(EntryCategoryError.TransferToOwnAccount, viewModel.entry.categoryError)
+
+        viewModel.onEntryCategoryChange(key, "Bills")
+        assertNull(viewModel.entry.categoryError)
+    }
+
+    @Test
+    fun `changing the account clears a transfer to the transaction's own account error`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns
+            SaveTransactionResult.Invalid(setOf(TransactionInputError.TransferToOwnAccount(0)))
+        fixture.connect(repository(accounts = flowOf(listOf(everyday, bills))))
+        val viewModel = viewModel(newTransactionRoute)
+        viewModel.onEntryCategoryChange(viewModel.entry.key, "everyday")
+        viewModel.onSaveClick()
+
+        viewModel.onAccountChange(bills)
+
+        assertNull(viewModel.entry.categoryError)
+    }
+
+    @Test
+    fun `an existing transfer's saved transfer is passed to the use case`() = runTest {
+        coEvery { updateTransaction(any(), any(), any()) } returns SaveTransactionResult.Success(savedTransaction())
+        val transfer = TransferEntry(
+            transactionId = existingTransaction.id,
+            accountId = everyday.id,
+            amount = Money(-1000),
+            number = "7",
+            status = reconciled,
+            orderInTransaction = 0,
+        )
+        fixture.connect(
+            repository(
+                categoryEntries = flowOf(emptyList()),
+                transferEntries = flowOf(listOf(transfer)),
+                accounts = flowOf(listOf(everyday, bills)),
+            )
+        )
+        val viewModel = viewModel(Route.TransactionDetails(existingTransaction.id))
+        viewModel.onEntryCategoryChange(viewModel.entry.key, "Bills")
+
+        viewModel.onSaveClick()
+
+        coVerify {
+            updateTransaction(
+                any(),
+                any(),
+                match {
+                    val entry = it.entries.single()
+                    entry.target == TransactionEntryTarget.Transfer(bills.id) &&
+                        entry.savedTransfer == SavedTransfer(everyday.id, "7", reconciled)
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `onSaveClick is ignored while the payees are loading`() = runTest {
+        fixture.connect(repository(payees = MutableSharedFlow()))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertFalse(viewModel.state.value.canSave)
+        coVerify(exactly = 0) { createTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `saving a payee name fails when the payees couldn't be loaded`() = runTest {
+        fixture.connect(repository(payees = failingFlow()))
+        val viewModel = viewModel()
+        viewModel.onPayeeNameChange("grocer")
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { createTransaction(any(), any()) }
+    }
+
+    @Test
+    fun `saving without a payee works when the payees couldn't be loaded`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns SaveTransactionResult.Invalid(emptySet())
+        fixture.connect(repository(payees = failingFlow()))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        coVerify { createTransaction(any(), any()) }
     }
 
     @Test

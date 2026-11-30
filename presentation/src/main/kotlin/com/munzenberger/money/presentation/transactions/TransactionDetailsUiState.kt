@@ -67,4 +67,13 @@ data class TransactionDetailsUiState(
      */
     val isFormReady: Boolean
         get() = existingTransaction == null || existingTransaction is LoadState.Loaded
+
+    /**
+     * Whether the transaction can be saved: once the form is ready and its entries are loaded, while it isn't already
+     * saving. The payees must have finished loading too, so a typed payee name is matched to an existing payee rather
+     * than added again as a new one.
+     */
+    val canSave: Boolean
+        get() = isFormReady && entries is LoadState.Loaded && payees !is LoadState.Loading &&
+            saveState != SaveState.Saving
 }

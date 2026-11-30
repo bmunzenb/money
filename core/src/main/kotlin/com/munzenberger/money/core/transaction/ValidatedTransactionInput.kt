@@ -36,7 +36,9 @@ internal data class ValidEntry(
     val target: TransactionEntryTarget,
     val amount: Money,
     val memo: String?,
+    /** The transfer's number, or null for a category or a transfer without one. */
     val transferNumber: String?,
+    /** The transfer's status, or null for a category or a new transfer, which gets the new transfer status. */
     val transferStatus: TransactionStatus?,
 )
 
@@ -44,14 +46,20 @@ internal data class ValidEntry(
  * Validates this input and, if it's valid, turns it into the values to write: text is trimmed, and blank optional
  * values are left out. A payee named in [TransactionInput.payeeName] that isn't an existing payee becomes a new one for
  * the transaction. Each entry's amount is negated for a [TransactionType.Decrease], since the repository stores how
- * much each entry changes the account's balance by.
+ * much each entry changes the account's balance by. A transaction needs at least one entry, and an entry can't transfer
+ * to or from the transaction's own account.
  */
 internal fun TransactionInput.validate(): ValidatedTransactionInput {
     val amounts = entries.map { Money.parseOrNull(it.amount) }
     val errors = buildSet {
         if (accountId == null) add(TransactionInputError.MissingAccount)
+        if (entries.isEmpty()) add(TransactionInputError.NoEntries)
         entries.forEachIndexed { index, entry ->
-            if (entry.target == null) add(TransactionInputError.MissingEntryCategory(index))
+            val target = entry.target
+            if (target == null) add(TransactionInputError.MissingEntryCategory(index))
+            if (target is TransactionEntryTarget.Transfer && target.accountId == accountId) {
+                add(TransactionInputError.TransferToOwnAccount(index))
+            }
             if (amounts[index] == null) add(TransactionInputError.InvalidEntryAmount(index))
         }
     }
@@ -63,12 +71,17 @@ internal fun TransactionInput.validate(): ValidatedTransactionInput {
 
     val validEntries = entries.mapIndexed { index, entry ->
         val amount = checkNotNull(amounts[index])
+        val target = checkNotNull(entry.target)
+        // The saved transfer's number and status only carry over while the entry still transfers to its account.
+        val savedTransfer = entry.savedTransfer?.takeIf {
+            target is TransactionEntryTarget.Transfer && target.accountId == it.accountId
+        }
         ValidEntry(
-            target = checkNotNull(entry.target),
+            target = target,
             amount = if (type == TransactionType.Decrease) -amount else amount,
             memo = entry.memo.trim().ifEmpty { null },
-            transferNumber = entry.transferNumber.trim().ifEmpty { null },
-            transferStatus = entry.transferStatus,
+            transferNumber = savedTransfer?.number,
+            transferStatus = savedTransfer?.status,
         )
     }
 

@@ -47,4 +47,12 @@ data class AccountSettingsUiState(
     /** Whether the fields can be shown: always for a new account, or once the account being edited is loaded. */
     val isFormReady: Boolean
         get() = existingAccount == null || existingAccount is LoadState.Loaded
+
+    /**
+     * Whether the account can be saved: once the form is ready, while it isn't already saving. The banks must have
+     * finished loading too, so a typed financial institution's name is matched to an existing bank rather than added
+     * again as a new one.
+     */
+    val canSave: Boolean
+        get() = isFormReady && banks !is LoadState.Loading && saveState != SaveState.Saving
 }

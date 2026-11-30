@@ -145,7 +145,7 @@ class ValidatedTransactionInputTest {
 
     @Test
     fun `a transfer entry becomes a transfer entry`() {
-        val transfer = savingsEntry.copy(memo = "move", transferNumber = "1042", transferStatus = reconciled)
+        val transfer = savingsEntry.copy(memo = "move", savedTransfer = SavedTransfer(savingsId, "1042", reconciled))
         val input = validInput.copy(entries = listOf(transfer))
 
         val entry = input.valid().toEntries(transactionId, unreconciled).single() as TransferEntry
@@ -185,24 +185,42 @@ class ValidatedTransactionInputTest {
     }
 
     @Test
-    fun `blank entry memos and transfer numbers are left out`() {
-        val input = validInput.copy(
-            entries = listOf(foodEntry.copy(memo = " "), savingsEntry.copy(memo = "", transferNumber = " ")),
-        )
+    fun `blank entry memos are left out`() {
+        val input = validInput.copy(entries = listOf(foodEntry.copy(memo = " "), savingsEntry.copy(memo = "")))
 
         val entries = input.valid().toEntries(transactionId, unreconciled)
 
         assertEquals(listOf(null, null), entries.map { it.memo })
-        assertNull((entries[1] as TransferEntry).number)
     }
 
     @Test
-    fun `a transfer without a status gets the new transfer status`() {
+    fun `a new transfer gets the new transfer status and no number`() {
         val input = validInput.copy(entries = listOf(savingsEntry))
 
         val entry = input.valid().toEntries(transactionId, newTransferStatus = unreconciled).single() as TransferEntry
 
         assertEquals(unreconciled, entry.status)
+        assertNull(entry.number)
+    }
+
+    @Test
+    fun `a transfer moved to another account is a new transfer`() {
+        val moved = savingsEntry.copy(savedTransfer = SavedTransfer(AccountId(), "1042", reconciled))
+        val input = validInput.copy(entries = listOf(moved))
+
+        val entry = input.valid().toEntries(transactionId, newTransferStatus = unreconciled).single() as TransferEntry
+
+        assertEquals(savingsId, entry.accountId)
+        assertEquals(unreconciled, entry.status)
+        assertNull(entry.number)
+    }
+
+    @Test
+    fun `a transfer changed to a category is a category entry`() {
+        val changed = foodEntry.copy(savedTransfer = SavedTransfer(savingsId, "1042", reconciled))
+        val input = validInput.copy(entries = listOf(changed))
+
+        assertIs<CategoryEntry>(input.valid().toEntries(transactionId, unreconciled).single())
     }
 
     @Test
@@ -216,8 +234,17 @@ class ValidatedTransactionInputTest {
     }
 
     @Test
-    fun `no entries are valid`() {
-        assertEquals(emptyList(), validInput.copy(entries = emptyList()).valid().toEntries(transactionId, unreconciled))
+    fun `no entries are invalid`() {
+        assertEquals(setOf(TransactionInputError.NoEntries), validInput.copy(entries = emptyList()).errors())
+    }
+
+    @Test
+    fun `a transfer to the transaction's own account is invalid`() {
+        val input = validInput.copy(
+            entries = listOf(foodEntry, savingsEntry.copy(target = TransactionEntryTarget.Transfer(accountId))),
+        )
+
+        assertEquals(setOf(TransactionInputError.TransferToOwnAccount(1)), input.errors())
     }
 
     @Test

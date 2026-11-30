@@ -1,8 +1,8 @@
 package com.munzenberger.money.presentation.transactions
 
+import com.munzenberger.money.core.transaction.SavedTransfer
 import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.Money
-import com.munzenberger.money.data.api.transaction.TransactionStatus
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -17,8 +17,8 @@ data class TransactionEntryInput @OptIn(ExperimentalUuidApi::class) constructor(
     val categoryText: String = "",
     /** The category or transfer account matching [categoryText], or null if the text is blank or for a new category. */
     val category: TransactionCategory? = null,
-    /** Whether the row should be shown as missing a category; only set once the user tries to save. */
-    val isCategoryError: Boolean = false,
+    /** Why [category] should be shown as invalid, or null if it shouldn't; only set once the user tries to save. */
+    val categoryError: EntryCategoryError? = null,
     /** The text in the amount field, as a positive amount; the form's [TransactionType] gives the sign. */
     val amountText: String = "",
     /**
@@ -27,11 +27,21 @@ data class TransactionEntryInput @OptIn(ExperimentalUuidApi::class) constructor(
      */
     val isAmountError: Boolean = false,
     val memo: String = "",
-    /** The transfer's number. Only used when [category] is a transfer. */
-    val transferNumber: String = "",
-    /** The transfer's status, or null for a new transfer's default. Only used when [category] is a transfer. */
-    val transferStatus: TransactionStatus? = null,
+    /**
+     * The transfer the row's entry was saved as, or null for a new row or one saved with a category. Its number and
+     * status are kept only while [category] is still a transfer to its account.
+     */
+    val savedTransfer: SavedTransfer? = null,
 )
+
+/** Why a row's category can't be saved. */
+enum class EntryCategoryError {
+    /** The row has no category or transfer account. */
+    Missing,
+
+    /** The row transfers to or from the transaction's own account. */
+    TransferToOwnAccount,
+}
 
 /**
  * The sum of the rows' amounts, as entered, with a blank amount counting as zero. Null if any row's amount isn't a

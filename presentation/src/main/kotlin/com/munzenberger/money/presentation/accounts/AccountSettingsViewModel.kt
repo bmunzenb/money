@@ -150,10 +150,12 @@ class AccountSettingsViewModel(
 
     fun onSaveClick() {
         val current = _state.value
-        if (!current.isFormReady || current.saveState == SaveState.Saving) return
+        if (!current.canSave) return
 
+        // Without the existing banks, a typed name can't be matched to one, so saving would add a duplicate.
+        val isBankUnmatchable = current.banks is LoadState.Error && current.bankName.isNotBlank()
         val repository = repositoryController.repository
-        if (repository == null) {
+        if (repository == null || isBankUnmatchable) {
             _state.update { it.copy(saveState = SaveState.Failed) }
             return
         }

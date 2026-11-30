@@ -27,6 +27,7 @@ import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import com.munzenberger.money.presentation.state.loadedOrNull
+import com.munzenberger.money.presentation.transactions.EntryCategoryError
 import com.munzenberger.money.presentation.transactions.TransactionCategoryFormatter
 import com.munzenberger.money.presentation.transactions.TransactionDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransactionDetailsViewModel
@@ -234,7 +235,7 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         // The form is locked while saving, so what's saved is what's on screen.
         val isSaving = state.saveState == SaveState.Saving
         fields.isDisable = isSaving
-        saveButton.isDisable = isSaving || !state.isFormReady || state.entries !is LoadState.Loaded
+        saveButton.isDisable = !state.canSave
         cancelButton.isDisable = isSaving
         footer.setProgressShown(isSaving)
         saveError.setShown(state.saveState == SaveState.Failed)
@@ -292,16 +293,12 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         // A failed load leaves nothing to choose, so its message takes the place of the missing category's. A split's
         // categories are shown as errors in its entries, so the field only says one of them is.
         val isLoadError = state.categories is LoadState.Error
-        val isCategoryError = state.entries.loadedOrEmpty.any { it.isCategoryError }
-        categoryComboBox.setError(isLoadError || isCategoryError)
+        val categoryError = state.entries.loadedOrEmpty.firstNotNullOfOrNull { it.categoryError }
+        categoryComboBox.setError(isLoadError || categoryError != null)
         categoriesError.text = strings.getString(
-            when {
-                isLoadError -> "categories_load_error_message"
-                entry != null -> "transaction_category_error_message"
-                else -> "transaction_split_category_error_message"
-            }
+            if (isLoadError) "categories_load_error_message" else categoryError.messageKey(isSplit = entry == null)
         )
-        categoriesError.setShown(isLoadError || isCategoryError)
+        categoriesError.setShown(isLoadError || categoryError != null)
     }
 
     // The field can still take a new payee's name while the existing payees load, or if they fail to.
@@ -356,6 +353,17 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         const val NUMBER_MAX_WIDTH = 150.0
         const val AMOUNT_MAX_WIDTH = 150.0
     }
+}
+
+/**
+ * The key of the message for this category error, for the only entry's or, if [isSplit], one of the split's. A
+ * missing category's message stands in for no error, since it's then hidden.
+ */
+private fun EntryCategoryError?.messageKey(isSplit: Boolean): String = when (this) {
+    EntryCategoryError.TransferToOwnAccount ->
+        if (isSplit) "transaction_split_own_account_error_message" else "transaction_own_account_error_message"
+    EntryCategoryError.Missing, null ->
+        if (isSplit) "transaction_split_category_error_message" else "transaction_category_error_message"
 }
 
 /** The transaction's only entry, or null while its entries aren't loaded or if it's split into more than one. */
