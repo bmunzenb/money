@@ -188,8 +188,8 @@ internal class TransactionSplitTable(
      * Shows [entries], replacing the ones shown. While the rows are for the same entries in the same order, each row's
      * entry is updated in place, so a field the user is typing in keeps its focus. Otherwise the rows are replaced,
      * editing stops if the row being edited was removed, and the selection follows the entries by key, so a moved row
-     * stays selected. A row added to rows already shown is selected, and removing the selected row selects the one that
-     * takes its place, or the new last row.
+     * stays selected. A row added to rows already shown is selected and edited, with the focus in its category's field,
+     * and removing the selected row selects the one that takes its place, or the new last row.
      */
     fun show(entries: List<TransactionEntryInput>) {
         val isSameRows = entries.size == items.size && entries.indices.all { entries[it].key == items[it].key }
@@ -199,9 +199,13 @@ internal class TransactionSplitTable(
                 val row = items[index]
                 if (row.entry.value != entry) row.entry.value = entry
             }
-            return
+        } else {
+            replaceRows(entries)
         }
+    }
 
+    /** Replaces the rows with [entries]' rows, as [show] describes. */
+    private fun replaceRows(entries: List<TransactionEntryInput>) {
         val editingKey = editingRowWrapper.value?.key
         if (editingKey != null && entries.none { it.key == editingKey }) stopEditing()
 
@@ -228,6 +232,10 @@ internal class TransactionSplitTable(
         } else {
             selectionModel.clearSelection()
         }
+
+        // A row the user added, rather than the empty row put in place of the only one when it's removed, is edited
+        // straight away, so they can fill it in.
+        if (addedIndex >= 0 && entries.size > shownRows.size) editSelectedRow()
     }
 
     /** Lists [texts] in the category combo boxes, as the categories' and transfer accounts' text. */
