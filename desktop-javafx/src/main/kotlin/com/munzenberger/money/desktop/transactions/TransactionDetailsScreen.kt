@@ -37,13 +37,16 @@ import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.Button
 import javafx.scene.control.ButtonBar
+import javafx.scene.control.CheckBox
 import javafx.scene.control.ComboBox
 import javafx.scene.control.DatePicker
+import javafx.scene.control.Label
 import javafx.scene.control.RadioButton
 import javafx.scene.control.TextField
 import javafx.scene.control.ToggleGroup
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
+import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
@@ -153,6 +156,18 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     // Says why there's no category: the categories failed to load, or one isn't chosen for the only entry or the split.
     private val categoriesError = errorLabel()
 
+    // Setting the value the state already has, as render does, leaves the ViewModel's value unchanged.
+    private val clearedCheckBox = CheckBox(strings.getString("transaction_cleared_label")).apply {
+        selectedProperty().addListener { _, _, isCleared -> viewModel.onClearedChange(isCleared) }
+    }
+
+    // Takes the checkbox's place for a reconciled transaction, whose status only reconciling it can change.
+    private val reconciledLabel = Label(strings.getString("transaction_reconciled_value"))
+
+    private val statusField = StackPane(clearedCheckBox, reconciledLabel).apply {
+        alignment = Pos.CENTER_LEFT
+    }
+
     private val payeesError = errorLabel(strings.getString("payees_load_error_message"))
 
     private val accountsProgress = smallProgressIndicator()
@@ -175,6 +190,13 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         )
         addField(strings.getString("transaction_number_label"), numberField)
         addField(strings.getString("transaction_date_label"), datePicker)
+        // A checkbox's or label's text has no padding of its own, so its label takes none either.
+        addField(
+            strings.getString("transaction_status_label"),
+            clearedCheckBox,
+            statusField,
+            labelPadding = Insets.EMPTY,
+        )
         addField(
             strings.getString("transaction_payee_label"),
             payeeComboBox,
@@ -248,6 +270,7 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         renderCategory(state)
         renderAmount(state)
         memoField.setTextIfChanged(state.memo)
+        renderStatus(state)
     }
 
     private fun renderAmount(state: TransactionDetailsUiState) {
@@ -299,6 +322,12 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
             if (isLoadError) "categories_load_error_message" else categoryError.messageKey(isSplit = entry == null)
         )
         categoriesError.setShown(isLoadError || categoryError != null)
+    }
+
+    private fun renderStatus(state: TransactionDetailsUiState) {
+        clearedCheckBox.isSelected = state.isCleared
+        clearedCheckBox.setShown(!state.isReconciled)
+        reconciledLabel.setShown(state.isReconciled)
     }
 
     // The field can still take a new payee's name while the existing payees load, or if they fail to.

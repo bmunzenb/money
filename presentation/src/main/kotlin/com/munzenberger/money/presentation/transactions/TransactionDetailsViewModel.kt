@@ -19,8 +19,10 @@ import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.today
 import com.munzenberger.money.data.api.transaction.CategoryEntry
+import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
@@ -152,6 +154,7 @@ class TransactionDetailsViewModel(
                 type = type,
                 number = transaction.transaction.number.orEmpty(),
                 memo = transaction.transaction.memo.orEmpty(),
+                isCleared = transaction.transaction.isCleared,
                 entries = LoadState.Loaded(entries),
             ).withInitialAccount()
         }
@@ -196,10 +199,22 @@ class TransactionDetailsViewModel(
         )
     }
 
-    // A row shown as transferring to the transaction's own account no longer does once the account changes.
+    /**
+     * Selects [account]. A row shown as transferring to the transaction's own account no longer does once the account
+     * changes. A transaction cleared in one account hasn't cleared in another, so changing from one account to another
+     * unchecks it, and changing back to the saved transaction's account puts back whether it was saved as cleared.
+     * Choosing the first account keeps it as the user set it.
+     */
     fun onAccountChange(account: Account) {
         _state.update { state ->
-            state.copy(account = account, isAccountError = false).withEntries { entries ->
+            val previousAccount = state.account
+            if (account.id == previousAccount?.id) return@update state.copy(isAccountError = false)
+            val savedTransaction = state.existingTransaction?.loadedOrNull?.transaction
+            val isCleared = when {
+                previousAccount == null -> state.isCleared
+                else -> savedTransaction?.takeIf { it.accountId == account.id }?.isCleared ?: false
+            }
+            state.copy(account = account, isAccountError = false, isCleared = isCleared).withEntries { entries ->
                 entries.map {
                     val isOwnAccountError = it.categoryError == EntryCategoryError.TransferToOwnAccount
                     if (isOwnAccountError) it.copy(categoryError = null) else it
@@ -230,6 +245,10 @@ class TransactionDetailsViewModel(
 
     fun onMemoChange(memo: String) {
         _state.update { it.copy(memo = memo) }
+    }
+
+    fun onClearedChange(isCleared: Boolean) {
+        _state.update { it.copy(isCleared = isCleared) }
     }
 
     /**
@@ -467,6 +486,7 @@ private fun TransactionDetailsUiState.toTransactionInput(entries: List<Transacti
     type = type,
     number = number,
     memo = memo,
+    isCleared = isCleared,
     entries = entries.map { it.toEntryInput() },
 )
 
@@ -525,3 +545,7 @@ private fun TransactionEntry.toInput(
     }
     return input.copy(categoryText = input.category?.let(categoryFormatter::format).orEmpty())
 }
+
+/** Whether this saved transaction was saved as cleared. */
+private val Transaction.isCleared: Boolean
+    get() = status.value == TransactionStatusConstant.Cleared

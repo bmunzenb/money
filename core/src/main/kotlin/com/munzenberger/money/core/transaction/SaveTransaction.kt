@@ -5,7 +5,6 @@ import com.munzenberger.money.data.api.MoneyWriter
 import com.munzenberger.money.data.api.transaction.CategoryEntry
 import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionId
-import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import kotlinx.coroutines.flow.first
@@ -17,7 +16,7 @@ private val logger = Logger.getLogger("com.munzenberger.money.core.transaction.S
 
 /**
  * Validates [input] and, if it's valid, writes it to this repository as the transaction with [transactionId], with
- * [status], or unreconciled if it's null, along with its entries. A new transfer starts unreconciled.
+ * [status], along with its entries. A new transfer starts unreconciled.
  *
  * [write] writes the transaction, and clears any entries it had; a new payee named in [input] is added before it, and
  * the entries after it, in the same transaction.
@@ -25,7 +24,7 @@ private val logger = Logger.getLogger("com.munzenberger.money.core.transaction.S
 internal suspend fun MoneyRepository.saveTransaction(
     input: TransactionInput,
     transactionId: TransactionId,
-    status: TransactionStatus?,
+    status: TransactionStatusConstant,
     write: MoneyWriter.(Transaction) -> Unit,
 ): SaveTransactionResult {
     val valid = when (val validated = input.validate()) {
@@ -34,8 +33,9 @@ internal suspend fun MoneyRepository.saveTransaction(
     }
 
     return try {
-        val unreconciled = transactionStatuses.first().first { it.value == TransactionStatusConstant.Unreconciled }
-        val transaction = valid.toTransaction(transactionId, status ?: unreconciled)
+        val statuses = transactionStatuses.first()
+        val unreconciled = statuses.first { it.value == TransactionStatusConstant.Unreconciled }
+        val transaction = valid.toTransaction(transactionId, statuses.first { it.value == status })
         val entries = valid.toEntries(transactionId, newTransferStatus = unreconciled)
         transaction {
             valid.newPayee?.let { add(it) }

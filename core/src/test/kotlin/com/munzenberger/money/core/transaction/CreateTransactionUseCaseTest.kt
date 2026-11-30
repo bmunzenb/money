@@ -24,6 +24,7 @@ import kotlin.test.assertIs
 class CreateTransactionUseCaseTest {
 
     private val unreconciled = TransactionStatus(TransactionStatusId(1), TransactionStatusConstant.Unreconciled)
+    private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
 
     private val validInput = TransactionInput(
         accountId = AccountId(),
@@ -33,6 +34,7 @@ class CreateTransactionUseCaseTest {
         type = TransactionType.Decrease,
         number = "",
         memo = "",
+        isCleared = false,
         entries = listOf(
             TransactionInput.Entry(target = TransactionEntryTarget.Category(CategoryId()), amount = "1", memo = ""),
         ),
@@ -40,7 +42,7 @@ class CreateTransactionUseCaseTest {
 
     private val writer = mockk<MoneyWriter>(relaxUnitFun = true)
     private val repository = mockk<MoneyRepository> {
-        every { transactionStatuses } returns flowOf(listOf(unreconciled))
+        every { transactionStatuses } returns flowOf(listOf(unreconciled, cleared))
         coEvery { transaction<Unit>(any()) } answers { firstArg<MoneyWriter.() -> Unit>().invoke(writer) }
     }
 
@@ -55,6 +57,15 @@ class CreateTransactionUseCaseTest {
         verify(exactly = 0) { writer.update(any<Transaction>()) }
         assertEquals(unreconciled, transaction.captured.status)
         assertEquals(transaction.captured, assertIs<SaveTransactionResult.Success>(result).transaction.transaction)
+    }
+
+    @Test
+    fun `adds a cleared transaction as cleared`() = runTest {
+        createTransaction(repository, validInput.copy(isCleared = true))
+
+        val transaction = slot<Transaction>()
+        verify { writer.add(capture(transaction)) }
+        assertEquals(cleared, transaction.captured.status)
     }
 
     @Test

@@ -4,8 +4,10 @@ import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.core.transaction.TransactionWithEntries
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.SaveState
+import com.munzenberger.money.presentation.state.loadedOrNull
 import kotlinx.datetime.LocalDate
 
 /** The transaction form, for adding a new transaction or editing an existing one. */
@@ -48,6 +50,11 @@ data class TransactionDetailsUiState(
      */
     val memo: String = "",
     /**
+     * Whether the transaction has cleared the bank: unchecked for a new transaction, or whether the one being edited
+     * was saved as cleared once it's loaded. Not shown, or saved, while it [isReconciled].
+     */
+    val isCleared: Boolean = false,
+    /**
      * The categories and transfer accounts the transaction's entries can be assigned to: the categories, each after
      * its parent, then the accounts, each sorted by name.
      */
@@ -67,6 +74,17 @@ data class TransactionDetailsUiState(
      */
     val isFormReady: Boolean
         get() = existingTransaction == null || existingTransaction is LoadState.Loaded
+
+    /**
+     * Whether the transaction being edited was reconciled and is still in the account it was reconciled in, so it stays
+     * reconciled when it's saved, rather than taking [isCleared]. Moved to another account, it wasn't reconciled there.
+     */
+    val isReconciled: Boolean
+        get() {
+            val transaction = existingTransaction?.loadedOrNull?.transaction ?: return false
+            val isSameAccount = account == null || account.id == transaction.accountId
+            return transaction.status.value == TransactionStatusConstant.Reconciled && isSameAccount
+        }
 
     /**
      * Whether the transaction can be saved: once the form is ready and its entries are loaded, while it isn't already

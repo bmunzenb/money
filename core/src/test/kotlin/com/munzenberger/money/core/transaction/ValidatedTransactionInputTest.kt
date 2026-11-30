@@ -50,6 +50,7 @@ class ValidatedTransactionInputTest {
         type = TransactionType.Increase,
         number = "",
         memo = "",
+        isCleared = false,
         entries = listOf(foodEntry),
     )
 

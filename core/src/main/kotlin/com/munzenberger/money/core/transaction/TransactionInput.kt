@@ -4,6 +4,7 @@ import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.transaction.TransactionStatus
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import kotlinx.datetime.LocalDate
 
 /** The values entered for a transaction, as typed into the form. */
@@ -19,6 +20,11 @@ data class TransactionInput(
     val type: TransactionType,
     val number: String,
     val memo: String,
+    /**
+     * Whether the transaction has cleared the bank. A reconciled transaction stays reconciled while it's in the same
+     * account, whatever this is, since only reconciling it against a statement changes that.
+     */
+    val isCleared: Boolean,
     /** The transaction's split, in order. */
     val entries: List<Entry>,
 ) {
@@ -51,3 +57,7 @@ sealed interface TransactionEntryTarget {
 
     data class Transfer(val accountId: AccountId) : TransactionEntryTarget
 }
+
+/** The status the input's cleared checkbox gives the transaction: cleared, or unreconciled. */
+internal val TransactionInput.clearedStatus: TransactionStatusConstant
+    get() = if (isCleared) TransactionStatusConstant.Cleared else TransactionStatusConstant.Unreconciled

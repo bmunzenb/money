@@ -55,6 +55,7 @@ class SaveTransactionTest {
         type = TransactionType.Decrease,
         number = "",
         memo = "",
+        isCleared = false,
         entries = listOf(foodEntry, savingsEntry),
     )
 
@@ -67,7 +68,10 @@ class SaveTransactionTest {
     /** The transactions passed to the `write` block, in order. */
     private val written = mutableListOf<Transaction>()
 
-    private suspend fun saveTransaction(input: TransactionInput, status: TransactionStatus? = null) =
+    private suspend fun saveTransaction(
+        input: TransactionInput,
+        status: TransactionStatusConstant = TransactionStatusConstant.Unreconciled,
+    ) =
         repository.saveTransaction(input, transactionId, status) { transaction ->
             written += transaction
             update(transaction)
@@ -107,22 +111,15 @@ class SaveTransactionTest {
     }
 
     @Test
-    fun `a transaction without a status is unreconciled`() = runTest {
-        saveTransaction(validInput)
+    fun `writes the transaction with the given status`() = runTest {
+        saveTransaction(validInput, status = TransactionStatusConstant.Cleared)
 
-        assertEquals(unreconciled, written.single().status)
-    }
-
-    @Test
-    fun `keeps the given status`() = runTest {
-        saveTransaction(validInput, status = reconciled)
-
-        assertEquals(reconciled, written.single().status)
+        assertEquals(cleared, written.single().status)
     }
 
     @Test
     fun `a new transfer is unreconciled`() = runTest {
-        saveTransaction(validInput, status = reconciled)
+        saveTransaction(validInput, status = TransactionStatusConstant.Reconciled)
 
         val transferEntry = slot<TransferEntry>()
         verify { writer.add(capture(transferEntry)) }

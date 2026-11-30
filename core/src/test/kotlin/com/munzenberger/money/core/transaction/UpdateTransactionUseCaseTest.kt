@@ -27,6 +27,7 @@ class UpdateTransactionUseCaseTest {
 
     private val unreconciled = TransactionStatus(TransactionStatusId(1), TransactionStatusConstant.Unreconciled)
     private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
+    private val reconciled = TransactionStatus(TransactionStatusId(3), TransactionStatusConstant.Reconciled)
 
     private val existingTransaction = Transaction(accountId = AccountId(), status = cleared)
     private val transactionId = existingTransaction.id
@@ -39,6 +40,7 @@ class UpdateTransactionUseCaseTest {
         type = TransactionType.Decrease,
         number = "",
         memo = "",
+        isCleared = false,
         entries = listOf(
             TransactionInput.Entry(target = TransactionEntryTarget.Category(CategoryId()), amount = "1", memo = ""),
         ),
@@ -46,15 +48,23 @@ class UpdateTransactionUseCaseTest {
 
     private val writer = mockk<MoneyWriter>(relaxUnitFun = true)
     private val repository = mockk<MoneyRepository> {
-        every { transactionStatuses } returns flowOf(listOf(unreconciled, cleared))
+        every { transactionStatuses } returns flowOf(listOf(unreconciled, cleared, reconciled))
         coEvery { transaction<Unit>(any()) } answers { firstArg<MoneyWriter.() -> Unit>().invoke(writer) }
     }
 
     private val updateTransaction = UpdateTransactionUseCase()
 
+    /** The status the existing transaction is updated with. */
+    private suspend fun updatedStatus(existing: Transaction, input: TransactionInput): TransactionStatus {
+        updateTransaction(repository, existing, input)
+        val transaction = slot<Transaction>()
+        verify { writer.update(capture(transaction)) }
+        return transaction.captured.status
+    }
+
     @Test
-    fun `updates the existing transaction, keeping its status`() = runTest {
-        val result = updateTransaction(repository, existingTransaction, validInput)
+    fun `updates the existing transaction`() = runTest {
+        val result = updateTransaction(repository, existingTransaction, validInput.copy(isCleared = true))
 
         val transaction = slot<Transaction>()
         verify { writer.update(capture(transaction)) }
@@ -65,12 +75,37 @@ class UpdateTransactionUseCaseTest {
     }
 
     @Test
-    fun `a transaction moved to another account is unreconciled`() = runTest {
-        updateTransaction(repository, existingTransaction, validInput.copy(accountId = AccountId()))
+    fun `a transaction that's no longer cleared is unreconciled`() = runTest {
+        assertEquals(unreconciled, updatedStatus(existingTransaction, validInput.copy(isCleared = false)))
+    }
 
-        val transaction = slot<Transaction>()
-        verify { writer.update(capture(transaction)) }
-        assertEquals(unreconciled, transaction.captured.status)
+    @Test
+    fun `an unreconciled transaction can be cleared`() = runTest {
+        val existing = existingTransaction.copy(status = unreconciled)
+
+        assertEquals(cleared, updatedStatus(existing, validInput.copy(isCleared = true)))
+    }
+
+    @Test
+    fun `a reconciled transaction stays reconciled in the same account`() = runTest {
+        val existing = existingTransaction.copy(status = reconciled)
+
+        assertEquals(reconciled, updatedStatus(existing, validInput.copy(isCleared = false)))
+    }
+
+    @Test
+    fun `a reconciled transaction moved to another account takes the input's status`() = runTest {
+        val existing = existingTransaction.copy(status = reconciled)
+        val moved = validInput.copy(accountId = AccountId())
+
+        assertEquals(unreconciled, updatedStatus(existing, moved.copy(isCleared = false)))
+    }
+
+    @Test
+    fun `a cleared transaction moved to another account can stay cleared`() = runTest {
+        val moved = validInput.copy(accountId = AccountId(), isCleared = true)
+
+        assertEquals(cleared, updatedStatus(existingTransaction, moved))
     }
 
     @Test

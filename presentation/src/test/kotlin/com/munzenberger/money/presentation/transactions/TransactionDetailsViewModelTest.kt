@@ -1340,6 +1340,7 @@ class TransactionDetailsViewModelTest {
         viewModel.onTypeChange(TransactionType.Increase)
         viewModel.onNumberChange("1042")
         viewModel.onMemoChange("Weekly shop")
+        viewModel.onClearedChange(true)
         val key = viewModel.entry.key
         viewModel.onEntryCategoryChange(key, "Food")
         viewModel.onEntryAmountChange(key, "12.50")
@@ -1362,6 +1363,7 @@ class TransactionDetailsViewModelTest {
                     type = TransactionType.Increase,
                     number = "1042",
                     memo = "Weekly shop",
+                    isCleared = true,
                     entries = listOf(
                         TransactionInput.Entry(
                             target = TransactionEntryTarget.Category(food.id),
@@ -1686,5 +1688,94 @@ class TransactionDetailsViewModelTest {
         viewModel.onSaveClick()
 
         coVerify(exactly = 2) { createTransaction(any(), any()) }
+    }
+
+    private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
+
+    @Test
+    fun `a new transaction isn't cleared`() {
+        assertFalse(viewModel().state.value.isCleared)
+    }
+
+    @Test
+    fun `onClearedChange sets whether the transaction is cleared`() {
+        val viewModel = viewModel()
+
+        viewModel.onClearedChange(true)
+
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `an existing cleared transaction is loaded as cleared`() = runTest {
+        val viewModel = viewModel(Route.TransactionDetails(existingTransaction.id))
+
+        fixture.connect(repository(transaction = flowOf(existingTransaction.copy(status = cleared))))
+
+        assertTrue(viewModel.state.value.isCleared)
+        assertFalse(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `changing to another account unchecks cleared, and changing back puts it back`() = runTest {
+        val viewModel = viewModel(Route.TransactionDetails(existingTransaction.id))
+        fixture.connect(
+            repository(
+                transaction = flowOf(existingTransaction.copy(status = cleared)),
+                accounts = flowOf(listOf(everyday, bills)),
+            )
+        )
+
+        viewModel.onAccountChange(everyday)
+        assertFalse(viewModel.state.value.isCleared)
+
+        viewModel.onAccountChange(bills)
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `choosing the same account keeps cleared`() = runTest {
+        fixture.connect(repository(accounts = flowOf(listOf(everyday, bills))))
+        val viewModel = viewModel(newTransactionRoute)
+        viewModel.onClearedChange(true)
+
+        viewModel.onAccountChange(everyday)
+
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `choosing the first account keeps cleared`() = runTest {
+        fixture.connect(repository(accounts = flowOf(listOf(everyday, bills))))
+        val viewModel = viewModel()
+        viewModel.onClearedChange(true)
+
+        viewModel.onAccountChange(everyday)
+
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `a reconciled transaction is reconciled while it's in the same account`() = runTest {
+        val viewModel = viewModel(Route.TransactionDetails(existingTransaction.id))
+        fixture.connect(
+            repository(
+                transaction = flowOf(existingTransaction.copy(status = reconciled)),
+                accounts = flowOf(listOf(everyday, bills)),
+            )
+        )
+        assertTrue(viewModel.state.value.isReconciled)
+        assertFalse(viewModel.state.value.isCleared)
+
+        viewModel.onAccountChange(everyday)
+        assertFalse(viewModel.state.value.isReconciled)
+
+        viewModel.onAccountChange(bills)
+        assertTrue(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `a new transaction isn't reconciled`() {
+        assertFalse(viewModel().state.value.isReconciled)
     }
 }
