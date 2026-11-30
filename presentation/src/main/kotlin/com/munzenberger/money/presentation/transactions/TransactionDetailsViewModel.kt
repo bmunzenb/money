@@ -13,6 +13,7 @@ import com.munzenberger.money.core.transaction.TransactionInput
 import com.munzenberger.money.core.transaction.TransactionInputError
 import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
+import com.munzenberger.money.core.transaction.validationErrors
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.account.AccountId
@@ -43,7 +44,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlin.uuid.Uuid
@@ -388,15 +388,22 @@ class TransactionDetailsViewModel(
     }
 
     /**
-     * Checks every entry's amount, as leaving its field does, since Done can be pressed without leaving the field being
-     * typed in. Closes the split dialog, keeping the entries as edited there, unless an amount isn't valid: the dialog
-     * then stays open, showing the error.
+     * Removes the empty rows, reformats the amounts as leaving their fields does, since Done can be pressed without
+     * leaving the field being typed in, then shows each row's errors as saving would check them: a missing category or
+     * amount, an amount that isn't valid, or a transfer to the transaction's own account. If every row is empty, one is
+     * kept, as removing the last row does, without errors, since the user hasn't entered anything to check yet. Closes
+     * the split dialog either way, keeping the entries as edited there, errors included.
      */
     fun onSplitDoneClick() {
-        val entries = _state.updateAndGet { state ->
-            state.withEntries { entries -> entries.map { it.withAmountChecked() } }
-        }.entries.loadedOrEmpty
-        if (entries.any { it.isAmountError }) return
+        _state.update { state ->
+            val entries = state.entries.loadedOrNull ?: return@update state
+            val nonEmptyEntries = entries.filterNot { it.isEmpty }
+            if (nonEmptyEntries.isEmpty()) return@update state.copy(entries = LoadState.Loaded(entries.take(1)))
+
+            val checkedEntries = nonEmptyEntries.map { it.withAmountChecked() }
+            val errors = state.toTransactionInput(checkedEntries).validationErrors()
+            state.copy(entries = LoadState.Loaded(checkedEntries)).withEntryErrors(errors, checkedEntries)
+        }
         entriesBeforeSplit = null
         navigator.back(from = splitRoute)
     }
@@ -425,6 +432,10 @@ private fun TransactionEntryInput.withAmountChecked(): TransactionEntryInput {
     }
 }
 
+/** Whether nothing has been entered in this row: no category text, amount or memo. */
+private val TransactionEntryInput.isEmpty: Boolean
+    get() = categoryText.isBlank() && amountText.isBlank() && memo.isBlank()
+
 /**
  * This state with the entry with [key] changed by [transform]. Unchanged if the entries aren't loaded or none has [key],
  * such as a row the user removed.
@@ -452,6 +463,20 @@ private fun List<TransactionEntryInput>.withEntryMoved(key: Uuid, by: Int): List
 private fun TransactionDetailsUiState.withErrors(
     errors: Set<TransactionInputError>,
     savedEntries: List<TransactionEntryInput>,
+): TransactionDetailsUiState = copy(
+    isAccountError = TransactionInputError.MissingAccount in errors,
+    isTotalError = TransactionInputError.TotalOutOfRange in errors,
+    saveState = SaveState.Idle,
+).withEntryErrors(errors, savedEntries)
+
+/**
+ * This state with each row's errors in [errors] shown, and any it had before cleared, leaving the errors of the rest
+ * of the form as they are. Each entry's errors are for the row at its index in [checkedEntries], the rows as they
+ * were checked, and are matched to the rows by key.
+ */
+private fun TransactionDetailsUiState.withEntryErrors(
+    errors: Set<TransactionInputError>,
+    checkedEntries: List<TransactionEntryInput>,
 ): TransactionDetailsUiState {
     // The form always keeps at least one row, so it never has NoEntries to show.
     val categoryErrors = mutableMapOf<Uuid, EntryCategoryError>()
@@ -459,27 +484,20 @@ private fun TransactionDetailsUiState.withErrors(
     errors.forEach { error ->
         when (error) {
             is TransactionInputError.MissingEntryCategory ->
-                savedEntries.getOrNull(error.index)?.let { categoryErrors[it.key] = EntryCategoryError.Missing }
+                checkedEntries.getOrNull(error.index)?.let { categoryErrors[it.key] = EntryCategoryError.Missing }
             is TransactionInputError.TransferToOwnAccount ->
-                savedEntries.getOrNull(error.index)?.let {
+                checkedEntries.getOrNull(error.index)?.let {
                     categoryErrors[it.key] = EntryCategoryError.TransferToOwnAccount
                 }
             is TransactionInputError.InvalidEntryAmount ->
-                savedEntries.getOrNull(error.index)?.let { amountErrorKeys += it.key }
+                checkedEntries.getOrNull(error.index)?.let { amountErrorKeys += it.key }
             TransactionInputError.MissingAccount, TransactionInputError.NoEntries,
             TransactionInputError.TotalOutOfRange -> Unit
         }
     }
-    return copy(
-        isAccountError = TransactionInputError.MissingAccount in errors,
-        isTotalError = TransactionInputError.TotalOutOfRange in errors,
-        saveState = SaveState.Idle,
-    )
-        .withEntries { entries ->
-            entries.map {
-                it.copy(categoryError = categoryErrors[it.key], isAmountError = it.key in amountErrorKeys)
-            }
-        }
+    return withEntries { entries ->
+        entries.map { it.copy(categoryError = categoryErrors[it.key], isAmountError = it.key in amountErrorKeys) }
+    }
 }
 
 /** The values to save from this state, with [entries] as its split. */
