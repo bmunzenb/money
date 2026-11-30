@@ -25,6 +25,7 @@ import com.munzenberger.money.presentation.rail.AppNavigationRailViewModel
 import com.munzenberger.money.presentation.register.AccountRegisterViewModel
 import com.munzenberger.money.presentation.toolbar.AppToolbarViewModel
 import com.munzenberger.money.presentation.transactions.TransactionDetailsViewModel
+import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import com.munzenberger.money.presentation.welcome.WelcomeViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -59,4 +60,5 @@ val presentationModule = module {
     viewModel { AppMenuBarViewModel(get()) }
     viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> TransferDetailsViewModel(params.get()) }
 }
