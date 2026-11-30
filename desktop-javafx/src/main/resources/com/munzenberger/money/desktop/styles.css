@@ -120,3 +120,8 @@
 .text-field:readonly {
     -fx-control-inner-background: -fx-background;
 }
+
+/* Shows an amount in the split dialog's table in the error color while it isn't a valid amount. */
+.table-cell.amount-column:error {
+    -fx-text-fill: #c62828;
+}

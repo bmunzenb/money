@@ -7,6 +7,7 @@ import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
+import com.munzenberger.money.presentation.transactions.TransactionCategoryFormatter
 import com.munzenberger.money.presentation.transactions.TransactionDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransactionDetailsViewModel
 import com.munzenberger.money.presentation.transactions.total
@@ -17,6 +18,8 @@ import javafx.scene.control.ButtonBar
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import kotlin.uuid.Uuid
 
 /**
@@ -24,10 +27,20 @@ import kotlin.uuid.Uuid
  * it edits the form's own entries: Done keeps the changes, and Cancel or closing the window puts the entries back as
  * they were when it opened.
  */
-class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) : VBox(Spacing.CONTROL_SPACING) {
+class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) :
+    VBox(Spacing.CONTROL_SPACING),
+    KoinComponent {
     private val viewModel: TransactionDetailsViewModel = scope.viewModel(of = route.form)
 
-    private val table = TransactionSplitTable().apply {
+    // Formats the categories as the ViewModel matches them, so text picked from a row's list selects that category.
+    private val categoryFormatter: TransactionCategoryFormatter by inject()
+
+    private val table = TransactionSplitTable(
+        onCategoryChange = viewModel::onEntryCategoryChange,
+        onMemoChange = viewModel::onEntryMemoChange,
+        onAmountChange = viewModel::onEntryAmountChange,
+        onAmountFocusLost = viewModel::onEntryAmountFocusLost,
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
         selectionModel.selectedIndexProperty().addListener { _, _, _ -> updateEntryButtons() }
     }
@@ -80,7 +93,7 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
     private val cancelButton = Button(strings.getString("cancel_button_title")).apply {
         isCancelButton = true
         ButtonBar.setButtonData(this, ButtonBar.ButtonData.CANCEL_CLOSE)
-        setOnAction { viewModel.onSplitCancelClick() }
+        setOnAction { cancel() }
     }
 
     // ButtonBar orders the buttons for the platform, as the forms' footers do.
@@ -96,6 +109,7 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
     }
 
     private fun render(state: TransactionDetailsUiState) {
+        table.showCategories(state.categories.loadedOrEmpty.map(categoryFormatter::format))
         table.show(state.entries.loadedOrEmpty)
         addButton.isDisable = state.entries !is LoadState.Loaded
         updateEntryButtons()
@@ -123,7 +137,18 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
     }
 
     /** Cancels the split, as Cancel does. */
-    fun onCloseRequest() = viewModel.onSplitCancelClick()
+    fun onCloseRequest() = cancel()
+
+    /**
+     * Puts the entries back as they were and closes the dialog. The focus moves to Cancel first, as clicking it would,
+     * so a row being edited is left while its entry is still the edited one. Otherwise, pressing Escape or closing the
+     * window would leave it as the dialog closes, after the entries are put back, and leaving an amount's field would
+     * change the restored entry.
+     */
+    private fun cancel() {
+        cancelButton.requestFocus()
+        viewModel.onSplitCancelClick()
+    }
 
     /** A button in the column beside the table, titled from [titleKey], that stretches to the column's width. */
     private fun entryButton(titleKey: String, onAction: () -> Unit) = Button(strings.getString(titleKey)).apply {
