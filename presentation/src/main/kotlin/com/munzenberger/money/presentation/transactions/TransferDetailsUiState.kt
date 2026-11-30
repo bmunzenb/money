@@ -1,7 +1,9 @@
 package com.munzenberger.money.presentation.transactions
 
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.loadedOrNull
 
 /** The transfer details form, for editing an existing transfer entry. */
 data class TransferDetailsUiState(
@@ -22,4 +24,13 @@ data class TransferDetailsUiState(
     val isAmountError: Boolean = false,
     /** The transfer entry's memo: the saved memo once the transfer is loaded. */
     val memo: String = "",
-)
+    /**
+     * Whether the transfer has cleared the bank: whether it was saved as cleared once it's loaded. Not shown, or saved,
+     * while it [isReconciled].
+     */
+    val isCleared: Boolean = false,
+) {
+    /** Whether the transfer was reconciled, so it stays reconciled when it's saved, rather than taking [isCleared]. */
+    val isReconciled: Boolean
+        get() = existingTransfer.loadedOrNull?.status?.value == TransactionStatusConstant.Reconciled
+}

@@ -14,8 +14,12 @@ import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.transactions.TransferDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import javafx.geometry.Insets
+import javafx.geometry.Pos
+import javafx.scene.control.CheckBox
+import javafx.scene.control.Label
 import javafx.scene.control.TextField
 import javafx.scene.layout.Priority
+import javafx.scene.layout.StackPane
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
@@ -44,6 +48,18 @@ class TransferDetailsScreen(
         textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
     }
 
+    // Setting the value the state already has, as render does, leaves the ViewModel's value unchanged.
+    private val clearedCheckBox = CheckBox(strings.getString("transaction_cleared_label")).apply {
+        selectedProperty().addListener { _, _, isCleared -> viewModel.onClearedChange(isCleared) }
+    }
+
+    // Takes the checkbox's place for a reconciled transfer, whose status only reconciling it can change.
+    private val reconciledLabel = Label(strings.getString("transaction_reconciled_value"))
+
+    private val statusField = StackPane(clearedCheckBox, reconciledLabel).apply {
+        alignment = Pos.CENTER_LEFT
+    }
+
     private val fields = FormGrid().apply {
         addField(strings.getString("transaction_number_label"), numberField)
         addField(
@@ -52,6 +68,13 @@ class TransferDetailsScreen(
             amountField.withError(amountError),
         )
         addField(strings.getString("transaction_memo_label"), memoField)
+        // A checkbox's or label's text has no padding of its own, so its label takes none either.
+        addField(
+            strings.getString("transaction_status_label"),
+            clearedCheckBox,
+            statusField,
+            labelPadding = Insets.EMPTY,
+        )
     }
 
     // The fields take the form's extra height.
@@ -77,6 +100,13 @@ class TransferDetailsScreen(
         amountField.setError(state.isAmountError)
         amountError.setShown(state.isAmountError)
         memoField.setTextIfChanged(state.memo)
+        renderStatus(state)
+    }
+
+    private fun renderStatus(state: TransferDetailsUiState) {
+        clearedCheckBox.isSelected = state.isCleared
+        clearedCheckBox.setShown(!state.isReconciled)
+        reconciledLabel.setShown(state.isReconciled)
     }
 
     private companion object {

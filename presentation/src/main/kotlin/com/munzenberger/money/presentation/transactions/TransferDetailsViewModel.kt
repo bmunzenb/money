@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Route
@@ -45,6 +46,7 @@ class TransferDetailsViewModel(
                 amountText = (-transfer.amount).toString(asCurrency = false),
                 isAmountError = false,
                 memo = transfer.memo.orEmpty(),
+                isCleared = transfer.status.value == TransactionStatusConstant.Cleared,
             )
         }
     }
@@ -55,6 +57,10 @@ class TransferDetailsViewModel(
 
     fun onMemoChange(memo: String) {
         _state.update { it.copy(memo = memo) }
+    }
+
+    fun onClearedChange(isCleared: Boolean) {
+        _state.update { it.copy(isCleared = isCleared) }
     }
 
     fun onAmountChange(amountText: String) {

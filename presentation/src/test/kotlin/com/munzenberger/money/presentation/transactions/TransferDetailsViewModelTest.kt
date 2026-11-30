@@ -41,6 +41,8 @@ class TransferDetailsViewModelTest {
     private val getTransferEntry = GetTransferEntryUseCase()
 
     private val unreconciled = TransactionStatus(TransactionStatusId(1), TransactionStatusConstant.Unreconciled)
+    private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
+    private val reconciled = TransactionStatus(TransactionStatusId(3), TransactionStatusConstant.Reconciled)
 
     private val existingTransfer = TransferEntry(
         transactionId = TransactionId(),
@@ -172,6 +174,50 @@ class TransferDetailsViewModelTest {
         viewModel.onNumberChange("1043")
 
         assertEquals("1043", viewModel.state.value.number)
+    }
+
+    @Test
+    fun `an unreconciled transfer isn't cleared or reconciled once it's loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository())
+
+        assertFalse(viewModel.state.value.isCleared)
+        assertFalse(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `a cleared transfer is cleared once it's loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = cleared))))
+
+        assertTrue(viewModel.state.value.isCleared)
+        assertFalse(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `a reconciled transfer is reconciled, not cleared, once it's loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = reconciled))))
+
+        assertFalse(viewModel.state.value.isCleared)
+        assertTrue(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `a transfer isn't reconciled while it's loading`() {
+        assertFalse(viewModel().state.value.isReconciled)
+    }
+
+    @Test
+    fun `onClearedChange sets whether the transfer is cleared`() {
+        val viewModel = viewModel()
+
+        viewModel.onClearedChange(true)
+
+        assertTrue(viewModel.state.value.isCleared)
     }
 
     @Test
