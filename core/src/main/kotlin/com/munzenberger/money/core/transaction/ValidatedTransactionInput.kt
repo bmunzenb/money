@@ -85,6 +85,13 @@ internal fun TransactionInput.validate(): ValidatedTransactionInput {
     )
 }
 
+/**
+ * Why this input can't be saved, as [CreateTransactionUseCase] and [UpdateTransactionUseCase] check it, or empty if it
+ * can. For checking the input before it's saved, such as a form's split before its dialog closes.
+ */
+fun TransactionInput.validationErrors(): Set<TransactionInputError> =
+    (validate() as? ValidatedTransactionInput.Invalid)?.errors.orEmpty()
+
 /** Why this input can't be saved, given its entries' [amounts] as [signedAmountOrNull] gives them. */
 private fun TransactionInput.errors(amounts: List<Money?>): Set<TransactionInputError> = buildSet {
     if (accountId == null) add(TransactionInputError.MissingAccount)

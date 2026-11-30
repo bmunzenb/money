@@ -287,6 +287,28 @@ class ValidatedTransactionInputTest {
     }
 
     @Test
+    fun `validationErrors is empty for valid input`() {
+        assertEquals(emptySet(), validInput.validationErrors())
+    }
+
+    @Test
+    fun `validationErrors reports why the input is invalid`() {
+        val input = validInput.copy(
+            accountId = null,
+            entries = listOf(foodEntry.copy(target = null), foodEntry.copy(amount = "lots")),
+        )
+
+        assertEquals(
+            setOf(
+                TransactionInputError.MissingAccount,
+                TransactionInputError.MissingEntryCategory(0),
+                TransactionInputError.InvalidEntryAmount(1),
+            ),
+            input.validationErrors(),
+        )
+    }
+
+    @Test
     fun `a total too large to fit in a Money is invalid`() {
         val entry = foodEntry.copy(amount = "50,000,000,000,000,000.00")
         val input = validInput.copy(entries = listOf(entry, entry))

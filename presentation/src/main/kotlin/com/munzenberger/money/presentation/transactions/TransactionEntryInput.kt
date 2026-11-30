@@ -17,13 +17,16 @@ data class TransactionEntryInput @OptIn(ExperimentalUuidApi::class) constructor(
     val categoryText: String = "",
     /** The category or transfer account matching [categoryText], or null if the text is blank or for a new category. */
     val category: TransactionCategory? = null,
-    /** Why [category] should be shown as invalid, or null if it shouldn't; only set once the user tries to save. */
+    /**
+     * Why [category] should be shown as invalid, or null if it shouldn't; only set once the user tries to save, or
+     * presses Done in the split dialog.
+     */
     val categoryError: EntryCategoryError? = null,
     /** The text in the amount field, as a positive amount; the form's [TransactionType] gives the sign. */
     val amountText: String = "",
     /**
      * Whether [amountText] should be shown as invalid: set once the user leaves the field with text that isn't a valid
-     * amount, or tries to save without a valid amount.
+     * amount, or tries to save or presses Done in the split dialog without a valid amount.
      */
     val isAmountError: Boolean = false,
     val memo: String = "",

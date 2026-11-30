@@ -65,6 +65,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalCoroutinesApi::class)
 // One test class for the whole form, so its fixtures are shared; it grows with the form's fields.
@@ -1234,15 +1235,42 @@ class TransactionDetailsViewModelTest {
         assertEquals(listOf(route), navigator.backStack.value)
     }
 
-    @Test
-    fun `onSplitDoneClick closes the split dialog and keeps the entries as edited`() {
-        val route = Route.NewTransaction()
+    /** Opens the split dialog over a new transaction's form at [route], with Food among the categories. */
+    private suspend fun openSplit(route: Route.NewTransaction): TransactionDetailsViewModel {
         navigator.navigate { clear(); add(route) }
         val viewModel = viewModel(route)
-        val first = viewModel.state.value.entries.loadedOrNull!!.single()
+        fixture.connect(repository(categories = flowOf(listOf(food))))
         viewModel.onSplitClick()
-        viewModel.onEntryMemoChange(first.key, "Edited")
-        viewModel.onAddEntryClick()
+        return viewModel
+    }
+
+    /** Fills in the row with [key] with [categoryText], [amountText] and [memo]. */
+    private fun TransactionDetailsViewModel.fillEntry(
+        key: Uuid,
+        categoryText: String = "Food",
+        amountText: String = "12.34",
+        memo: String = "",
+    ) {
+        onEntryCategoryChange(key, categoryText)
+        onEntryAmountChange(key, amountText)
+        onEntryMemoChange(key, memo)
+    }
+
+    /** The key of the row added by [TransactionDetailsViewModel.onAddEntryClick]. */
+    private fun TransactionDetailsViewModel.addEntry(): Uuid {
+        onAddEntryClick()
+        return splitEntries.last().key
+    }
+
+    private val TransactionDetailsViewModel.splitEntries: List<TransactionEntryInput>
+        get() = state.value.entries.loadedOrNull!!
+
+    @Test
+    fun `onSplitDoneClick closes the split dialog and keeps the entries as edited`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, memo = "Edited")
+        viewModel.fillEntry(viewModel.addEntry(), amountText = "5.00")
         val edited = viewModel.state.value.entries
 
         viewModel.onSplitDoneClick()
@@ -1252,33 +1280,185 @@ class TransactionDetailsViewModelTest {
     }
 
     @Test
-    fun `onSplitDoneClick checks the entries' amounts`() {
+    fun `onSplitDoneClick checks the entries' amounts`() = runTest {
         val route = Route.NewTransaction()
-        navigator.navigate { clear(); add(route) }
-        val viewModel = viewModel(route)
-        val first = viewModel.state.value.entries.loadedOrNull!!.single()
-        viewModel.onSplitClick()
-        viewModel.onEntryAmountChange(first.key, "1234.5")
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, amountText = "1234.5")
 
         viewModel.onSplitDoneClick()
 
         assertEquals(listOf(route), navigator.backStack.value)
-        assertEquals("1,234.50", viewModel.state.value.entries.loadedOrNull!!.single().amountText)
+        assertEquals("1,234.50", viewModel.splitEntries.single().amountText)
     }
 
     @Test
-    fun `onSplitDoneClick keeps the split dialog open and shows the error when an amount isn't valid`() {
+    fun `onSplitDoneClick shows an amount that isn't valid as an error`() = runTest {
         val route = Route.NewTransaction()
-        navigator.navigate { clear(); add(route) }
-        val viewModel = viewModel(route)
-        val first = viewModel.state.value.entries.loadedOrNull!!.single()
-        viewModel.onSplitClick()
-        viewModel.onEntryAmountChange(first.key, "abc")
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, amountText = "abc")
 
         viewModel.onSplitDoneClick()
 
-        assertEquals(listOf(route, Route.TransactionSplit(route)), navigator.backStack.value)
-        assertEquals(true, viewModel.state.value.entries.loadedOrNull!!.single().isAmountError)
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(true, viewModel.splitEntries.single().isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick shows a blank amount as an error`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, amountText = "")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(true, viewModel.splitEntries.single().isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick shows an amount that can't be negated as an error`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        // Long.MIN_VALUE cents, which has no positive counterpart.
+        viewModel.fillEntry(viewModel.splitEntries.single().key, amountText = "-92,233,720,368,547,758.08")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(true, viewModel.splitEntries.single().isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick shows a missing category as an error`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, categoryText = "")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(EntryCategoryError.Missing, viewModel.splitEntries.single().categoryError)
+    }
+
+    @Test
+    fun `onSplitDoneClick shows a category that isn't one of the categories as missing`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, categoryText = "Travel")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(EntryCategoryError.Missing, viewModel.splitEntries.single().categoryError)
+        assertEquals("Travel", viewModel.splitEntries.single().categoryText)
+    }
+
+    @Test
+    fun `onSplitDoneClick only shows errors on the rows that aren't valid`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key)
+        viewModel.fillEntry(viewModel.addEntry(), categoryText = "")
+        viewModel.fillEntry(viewModel.addEntry(), amountText = "abc")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(listOf(null, EntryCategoryError.Missing, null), viewModel.splitEntries.map { it.categoryError })
+        assertEquals(listOf(false, false, true), viewModel.splitEntries.map { it.isAmountError })
+    }
+
+    @Test
+    fun `onSplitDoneClick removes the empty rows`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        val first = viewModel.splitEntries.single().key
+        viewModel.fillEntry(first)
+        // Blank text counts as empty.
+        viewModel.fillEntry(viewModel.addEntry(), categoryText = " ", amountText = " ", memo = " ")
+        val last = viewModel.addEntry()
+        viewModel.fillEntry(last, amountText = "5.00")
+        viewModel.addEntry()
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        assertEquals(listOf(first, last), viewModel.splitEntries.map { it.key })
+    }
+
+    @Test
+    fun `onSplitDoneClick keeps a row with only a memo and shows it as missing its category and amount`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, categoryText = "", amountText = "", memo = "Note")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        val entry = viewModel.splitEntries.single()
+        assertEquals(EntryCategoryError.Missing, entry.categoryError)
+        assertEquals(true, entry.isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick keeps one row without errors when every row is empty`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        val first = viewModel.splitEntries.single().key
+        viewModel.addEntry()
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(route), navigator.backStack.value)
+        val entry = viewModel.splitEntries.single()
+        assertEquals(first, entry.key)
+        assertNull(entry.categoryError)
+        assertFalse(entry.isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick shows a transfer to the transaction's own account as an error`() = runTest {
+        navigator.navigate { clear(); add(newTransactionRoute) }
+        val viewModel = viewModel(newTransactionRoute)
+        fixture.connect(repository(accounts = flowOf(listOf(everyday, bills)), categories = flowOf(listOf(food))))
+        viewModel.onSplitClick()
+        viewModel.fillEntry(viewModel.splitEntries.single().key, categoryText = "everyday")
+
+        viewModel.onSplitDoneClick()
+
+        assertEquals(listOf(newTransactionRoute), navigator.backStack.value)
+        assertEquals(EntryCategoryError.TransferToOwnAccount, viewModel.splitEntries.single().categoryError)
+    }
+
+    @Test
+    fun `onSplitDoneClick clears the errors of rows that are now valid`() = runTest {
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        val key = viewModel.splitEntries.single().key
+        viewModel.fillEntry(key, categoryText = "", amountText = "abc")
+        viewModel.onSplitDoneClick()
+        viewModel.onSplitClick()
+        viewModel.fillEntry(key)
+
+        viewModel.onSplitDoneClick()
+
+        val entry = viewModel.splitEntries.single()
+        assertNull(entry.categoryError)
+        assertFalse(entry.isAmountError)
+    }
+
+    @Test
+    fun `onSplitDoneClick only shows the rows' errors, not the rest of the form's`() = runTest {
+        // No account is selected, which saving would show as an error.
+        val route = Route.NewTransaction()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key, amountText = "abc")
+
+        viewModel.onSplitDoneClick()
+
+        assertFalse(viewModel.state.value.isAccountError)
+        assertFalse(viewModel.state.value.isTotalError)
+        assertEquals(true, viewModel.splitEntries.single().isAmountError)
     }
 
     @Test
@@ -1300,12 +1480,11 @@ class TransactionDetailsViewModelTest {
     }
 
     @Test
-    fun `onSplitCancelClick after onSplitDoneClick doesn't undo the split`() {
+    fun `onSplitCancelClick after onSplitDoneClick doesn't undo the split`() = runTest {
         val route = Route.NewTransaction()
-        navigator.navigate { clear(); add(route) }
-        val viewModel = viewModel(route)
-        viewModel.onSplitClick()
-        viewModel.onAddEntryClick()
+        val viewModel = openSplit(route)
+        viewModel.fillEntry(viewModel.splitEntries.single().key)
+        viewModel.fillEntry(viewModel.addEntry(), amountText = "5.00")
         viewModel.onSplitDoneClick()
         val edited = viewModel.state.value.entries
 
