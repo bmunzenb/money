@@ -17,6 +17,8 @@ import javafx.scene.control.SelectionMode
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableView
 import javafx.scene.control.TextField
+import javafx.scene.input.KeyCode
+import javafx.scene.input.KeyEvent
 import javafx.scene.input.MouseEvent
 import kotlin.uuid.Uuid
 
@@ -25,8 +27,9 @@ import kotlin.uuid.Uuid
  * category, memo and amount as the user has entered them.
  *
  * Clicking a row that's already selected, or double-clicking any row, edits that row, with the focus in the field of
- * the cell clicked. Its category is edited in a combo box, as in the transaction form, and each change to its text is
- * passed to [onCategoryChange] with the entry's key. Its memo is edited in a text field, and each change to it is
+ * the cell clicked. Pressing Enter or F2 while the table has the focus edits the selected row, with the focus in its
+ * category's field. A row's category is edited in a combo box, as in the transaction form, and each change to its text
+ * is passed to [onCategoryChange] with the entry's key. Its memo is edited in a text field, and each change to it is
  * passed to [onMemoChange]. Its amount is edited in a text field, as in the transaction form: each change to its text
  * is passed to [onAmountChange], and leaving it to [onAmountFocusLost]. Pressing Enter, or the focus or a mouse press
  * leaving the row, stops editing it, keeping its changes. Pressing Escape cancels editing it, passing its category,
@@ -120,6 +123,18 @@ internal class TransactionSplitTable(
         // The buttons beside the table and editing act on one row, and the selection follows that row by key, so only
         // one row can be selected. It's the default, but set here since the table relies on it.
         selectionModel.selectionMode = SelectionMode.SINGLE
+
+        // Enter or F2 on the table itself, rather than in a row's field, edits the selected row, as the Edit button
+        // does. It's taken here, so Enter doesn't also press the dialog's default button. With no row selected, Enter
+        // goes on to the default button.
+        addEventFilter(KeyEvent.KEY_PRESSED) { event ->
+            val isEditKey = event.code == KeyCode.ENTER || event.code == KeyCode.F2
+            val canEdit = editingRow.value == null && selectionModel.selectedItem != null
+            if (isEditKey && event.target === this && canEdit) {
+                editSelectedRow()
+                event.consume()
+            }
+        }
 
         sceneProperty().addListener { _, oldScene, newScene ->
             oldScene?.focusOwnerProperty()?.removeListener(focusOwnerListener)
