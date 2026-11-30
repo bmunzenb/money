@@ -47,6 +47,8 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
 
     private val addButton = entryButton("split_add_button_title") { viewModel.onAddEntryClick() }
 
+    private val editButton = entryButton("split_edit_button_title") { table.editSelectedRow() }
+
     private val removeButton = entryButton("split_remove_button_title") {
         selectedKey()?.let(viewModel::onRemoveEntryClick)
     }
@@ -63,6 +65,7 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
     private val entryButtons = VBox(
         Spacing.CONTROL_SPACING,
         addButton,
+        editButton,
         removeButton,
         moveUpButton,
         moveDownButton,
@@ -131,6 +134,7 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
     private fun updateEntryButtons() {
         val index = table.selectionModel.selectedIndex
         val hasSelection = index >= 0
+        editButton.isDisable = !hasSelection
         removeButton.isDisable = !hasSelection
         moveUpButton.isDisable = !hasSelection || index == 0
         moveDownButton.isDisable = !hasSelection || index == table.items.lastIndex

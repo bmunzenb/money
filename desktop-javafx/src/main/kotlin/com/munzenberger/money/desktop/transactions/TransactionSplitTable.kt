@@ -136,6 +136,18 @@ internal class TransactionSplitTable(
     }
 
     /**
+     * Edits the selected row, if any, putting the focus in its category's field. The row is scrolled into view and laid
+     * out first, so its cells are there to show the fields and take the focus.
+     */
+    fun editSelectedRow() {
+        val index = selectionModel.selectedIndex
+        val key = selectionModel.selectedItem?.key ?: return
+        scrollTo(index)
+        layout()
+        startEditing(key, categoryColumn)
+    }
+
+    /**
      * Stops editing the row being edited, if any, keeping its changes. A field of the row that has the focus gives it
      * to the table first, so leaving it is handled, such as checking its amount, while the field still shows its entry.
      */
