@@ -192,13 +192,6 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
         )
         addField(strings.getString("transaction_number_label"), numberField)
         addField(strings.getString("transaction_date_label"), datePicker)
-        // A checkbox's or label's text has no padding of its own, so its label takes none either.
-        addField(
-            strings.getString("transaction_status_label"),
-            clearedCheckBox,
-            statusField,
-            labelPadding = Insets.EMPTY,
-        )
         addField(
             strings.getString("transaction_payee_label"),
             payeeComboBox,
@@ -215,6 +208,13 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
             amountField.withError(amountError),
         )
         addField(strings.getString("transaction_memo_label"), memoField)
+        // A checkbox's or label's text has no padding of its own, so its label takes none either.
+        addField(
+            strings.getString("transaction_status_label"),
+            clearedCheckBox,
+            statusField,
+            labelPadding = Insets.EMPTY,
+        )
     }
 
     private val saveError = errorLabel(strings.getString("save_transaction_error_message"))
