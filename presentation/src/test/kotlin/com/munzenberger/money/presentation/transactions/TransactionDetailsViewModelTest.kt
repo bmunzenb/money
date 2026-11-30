@@ -1465,6 +1465,47 @@ class TransactionDetailsViewModelTest {
     }
 
     @Test
+    fun `a total too large to save is marked as an error when saving`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns
+            SaveTransactionResult.Invalid(setOf(TransactionInputError.TotalOutOfRange))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        assertFalse(viewModel.state.value.isTotalError)
+        viewModel.onSaveClick()
+
+        assertTrue(viewModel.state.value.isTotalError)
+        assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `onEntryAmountChange clears the total error`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns
+            SaveTransactionResult.Invalid(setOf(TransactionInputError.TotalOutOfRange))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        viewModel.onSaveClick()
+
+        viewModel.onEntryAmountChange(viewModel.entry.key, "1")
+
+        assertFalse(viewModel.state.value.isTotalError)
+    }
+
+    @Test
+    fun `onRemoveEntryClick clears the total error`() = runTest {
+        coEvery { createTransaction(any(), any()) } returns
+            SaveTransactionResult.Invalid(setOf(TransactionInputError.TotalOutOfRange))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        viewModel.onAddEntryClick()
+        viewModel.onSaveClick()
+
+        viewModel.onRemoveEntryClick(viewModel.state.value.entries.loadedOrNull!!.last().key)
+
+        assertFalse(viewModel.state.value.isTotalError)
+    }
+
+    @Test
     fun `valid fields are not marked as errors when saving`() = runTest {
         coEvery { createTransaction(any(), any()) } returns
             SaveTransactionResult.Invalid(setOf(TransactionInputError.MissingEntryCategory(0)))

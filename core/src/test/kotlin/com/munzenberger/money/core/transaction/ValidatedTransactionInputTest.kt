@@ -275,6 +275,71 @@ class ValidatedTransactionInputTest {
     }
 
     @Test
+    fun `an amount that can't be negated is invalid`() {
+        // Long.MIN_VALUE cents, which has no positive counterpart.
+        val amount = "-92,233,720,368,547,758.08"
+
+        TransactionType.entries.forEach { type ->
+            val input = validInput.copy(type = type, entries = listOf(foodEntry.copy(amount = amount)))
+
+            assertEquals(setOf(TransactionInputError.InvalidEntryAmount(0)), input.errors(), "for $type")
+        }
+    }
+
+    @Test
+    fun `a total too large to fit in a Money is invalid`() {
+        val entry = foodEntry.copy(amount = "50,000,000,000,000,000.00")
+        val input = validInput.copy(entries = listOf(entry, entry))
+
+        assertEquals(setOf(TransactionInputError.TotalOutOfRange), input.errors())
+    }
+
+    @Test
+    fun `a decrease's total too large to fit in a Money is invalid`() {
+        val entry = foodEntry.copy(amount = "50,000,000,000,000,000.00")
+        val input = validInput.copy(type = TransactionType.Decrease, entries = listOf(entry, entry))
+
+        assertEquals(setOf(TransactionInputError.TotalOutOfRange), input.errors())
+    }
+
+    @Test
+    fun `a total that can't be negated is invalid`() {
+        // Together they're Long.MIN_VALUE cents, which has no positive counterpart.
+        val input = validInput.copy(
+            type = TransactionType.Decrease,
+            entries = listOf(
+                foodEntry.copy(amount = "92,233,720,368,547,758.07"),
+                foodEntry.copy(amount = "0.01"),
+            ),
+        )
+
+        assertEquals(setOf(TransactionInputError.TotalOutOfRange), input.errors())
+    }
+
+    @Test
+    fun `the largest total is valid`() {
+        val input = validInput.copy(
+            entries = listOf(
+                foodEntry.copy(amount = "92,233,720,368,547,758.06"),
+                foodEntry.copy(amount = "0.01"),
+            ),
+        )
+
+        val entries = input.valid().toEntries(transactionId, unreconciled)
+
+        assertEquals(listOf(Money(Long.MAX_VALUE - 1), Money(1)), entries.map { it.amount })
+    }
+
+    @Test
+    fun `the total isn't checked while an amount is invalid`() {
+        val input = validInput.copy(
+            entries = listOf(foodEntry.copy(amount = "92,233,720,368,547,758.07"), foodEntry.copy(amount = "lots")),
+        )
+
+        assertEquals(setOf(TransactionInputError.InvalidEntryAmount(1)), input.errors())
+    }
+
+    @Test
     fun `every invalid field is reported`() {
         val input = validInput.copy(
             accountId = null,

@@ -281,11 +281,17 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
             entry?.amountText ?: state.entries.loadedOrNull?.total()?.toString(asCurrency = false).orEmpty()
         )
 
-        // A split's amounts are shown as errors in its entries, so the field only says one of them is.
-        val isError = state.entries.loadedOrEmpty.any { it.isAmountError }
+        // A split's amounts are shown as errors in its entries, so the field only says one of them is. Only a split's
+        // total can be too large, since a single amount that fits in a Money is its own total.
+        val isEntryError = state.entries.loadedOrEmpty.any { it.isAmountError }
+        val isError = isEntryError || state.isTotalError
         amountField.setError(isError)
         amountError.text = strings.getString(
-            if (entry != null) "transaction_amount_error_message" else "transaction_split_amount_error_message"
+            when {
+                !isEntryError && state.isTotalError -> "transaction_total_error_message"
+                entry != null -> "transaction_amount_error_message"
+                else -> "transaction_split_amount_error_message"
+            }
         )
         amountError.setShown(isError)
     }

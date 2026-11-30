@@ -278,7 +278,7 @@ class TransactionDetailsViewModel(
 
     fun onEntryAmountChange(key: Uuid, amountText: String) {
         _state.update { state ->
-            state.withEntry(key) {
+            state.copy(isTotalError = false).withEntry(key) {
                 // Clear the error as soon as the text becomes valid, but don't show one while still typing.
                 it.copy(
                     amountText = amountText,
@@ -312,7 +312,7 @@ class TransactionDetailsViewModel(
      */
     fun onRemoveEntryClick(key: Uuid) {
         _state.update { state ->
-            state.withEntries { entries ->
+            state.copy(isTotalError = false).withEntries { entries ->
                 entries.filterNot { it.key == key }.ifEmpty { listOf(TransactionEntryInput()) }
             }
         }
@@ -466,10 +466,15 @@ private fun TransactionDetailsUiState.withErrors(
                 }
             is TransactionInputError.InvalidEntryAmount ->
                 savedEntries.getOrNull(error.index)?.let { amountErrorKeys += it.key }
-            TransactionInputError.MissingAccount, TransactionInputError.NoEntries -> Unit
+            TransactionInputError.MissingAccount, TransactionInputError.NoEntries,
+            TransactionInputError.TotalOutOfRange -> Unit
         }
     }
-    return copy(isAccountError = TransactionInputError.MissingAccount in errors, saveState = SaveState.Idle)
+    return copy(
+        isAccountError = TransactionInputError.MissingAccount in errors,
+        isTotalError = TransactionInputError.TotalOutOfRange in errors,
+        saveState = SaveState.Idle,
+    )
         .withEntries { entries ->
             entries.map {
                 it.copy(categoryError = categoryErrors[it.key], isAmountError = it.key in amountErrorKeys)

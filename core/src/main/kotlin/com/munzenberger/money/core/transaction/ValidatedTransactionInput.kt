@@ -46,23 +46,12 @@ internal data class ValidEntry(
  * Validates this input and, if it's valid, turns it into the values to write: text is trimmed, and blank optional
  * values are left out. A payee named in [TransactionInput.payeeName] that isn't an existing payee becomes a new one for
  * the transaction. Each entry's amount is negated for a [TransactionType.Decrease], since the repository stores how
- * much each entry changes the account's balance by. A transaction needs at least one entry, and an entry can't transfer
- * to or from the transaction's own account.
+ * much each entry changes the account's balance by. A transaction needs at least one entry, an entry can't transfer to
+ * or from the transaction's own account, and the entries' total must fit in a [Money].
  */
 internal fun TransactionInput.validate(): ValidatedTransactionInput {
-    val amounts = entries.map { Money.parseOrNull(it.amount) }
-    val errors = buildSet {
-        if (accountId == null) add(TransactionInputError.MissingAccount)
-        if (entries.isEmpty()) add(TransactionInputError.NoEntries)
-        entries.forEachIndexed { index, entry ->
-            val target = entry.target
-            if (target == null) add(TransactionInputError.MissingEntryCategory(index))
-            if (target is TransactionEntryTarget.Transfer && target.accountId == accountId) {
-                add(TransactionInputError.TransferToOwnAccount(index))
-            }
-            if (amounts[index] == null) add(TransactionInputError.InvalidEntryAmount(index))
-        }
-    }
+    val amounts = entries.map { it.signedAmountOrNull(type) }
+    val errors = errors(amounts)
     if (errors.isNotEmpty() || accountId == null) return ValidatedTransactionInput.Invalid(errors)
 
     val newPayee = payeeName.trim()
@@ -78,7 +67,7 @@ internal fun TransactionInput.validate(): ValidatedTransactionInput {
         }
         ValidEntry(
             target = target,
-            amount = if (type == TransactionType.Decrease) -amount else amount,
+            amount = amount,
             memo = entry.memo.trim().ifEmpty { null },
             transferNumber = savedTransfer?.number,
             transferStatus = savedTransfer?.status,
@@ -95,6 +84,46 @@ internal fun TransactionInput.validate(): ValidatedTransactionInput {
         entries = validEntries,
     )
 }
+
+/** Why this input can't be saved, given its entries' [amounts] as [signedAmountOrNull] gives them. */
+private fun TransactionInput.errors(amounts: List<Money?>): Set<TransactionInputError> = buildSet {
+    if (accountId == null) add(TransactionInputError.MissingAccount)
+    if (entries.isEmpty()) add(TransactionInputError.NoEntries)
+    entries.forEachIndexed { index, entry ->
+        val target = entry.target
+        if (target == null) add(TransactionInputError.MissingEntryCategory(index))
+        if (target is TransactionEntryTarget.Transfer && target.accountId == accountId) {
+            add(TransactionInputError.TransferToOwnAccount(index))
+        }
+        if (amounts[index] == null) add(TransactionInputError.InvalidEntryAmount(index))
+    }
+    // The total is only checked once every amount is valid, since there's no total until then.
+    val validAmounts = amounts.filterNotNull()
+    if (validAmounts.size == amounts.size && validAmounts.totalOrNull() == null) {
+        add(TransactionInputError.TotalOutOfRange)
+    }
+}
+
+/**
+ * This entry's amount, signed for a transaction of [type], or null if it isn't a valid amount. Amounts are negated to
+ * be shown, such as a decrease's when it's edited and any below zero in the register, so one that can't be negated, the
+ * smallest [Money], isn't valid either.
+ */
+private fun TransactionInput.Entry.signedAmountOrNull(type: TransactionType): Money? {
+    val parsed = Money.parseOrNull(amount)?.takeIf { it.isNegatable } ?: return null
+    return if (type == TransactionType.Decrease) -parsed else parsed
+}
+
+/** The sum of these amounts, or null if it's too large to fit in a [Money], or can't be negated. */
+private fun List<Money>.totalOrNull(): Money? =
+    try {
+        fold(Money(0), Money::plus).takeIf { it.isNegatable }
+    } catch (_: ArithmeticException) {
+        null
+    }
+
+private val Money.isNegatable: Boolean
+    get() = value != Long.MIN_VALUE
 
 /** The transaction with [transactionId] and [status]. */
 internal fun ValidatedTransactionInput.Valid.toTransaction(

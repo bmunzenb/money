@@ -64,6 +64,11 @@ data class TransactionDetailsUiState(
      * in from the transaction being edited.
      */
     val entries: LoadState<List<TransactionEntryInput>> = LoadState.Loading,
+    /**
+     * Whether the entries' total should be shown as too large to save, though each amount is valid; only set once the
+     * user tries to save, and cleared when an amount changes or a row is removed.
+     */
+    val isTotalError: Boolean = false,
     val saveState: SaveState = SaveState.Idle,
 ) {
     val isEditing: Boolean
