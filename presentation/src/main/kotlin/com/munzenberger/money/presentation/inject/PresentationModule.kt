@@ -64,5 +64,5 @@ val presentationModule = module {
     viewModel { AppMenuBarViewModel(get()) }
     viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { params -> TransferDetailsViewModel(params.get(), get(), get()) }
+    viewModel { params -> TransferDetailsViewModel(params.get(), get(), get(), get(), get()) }
 }

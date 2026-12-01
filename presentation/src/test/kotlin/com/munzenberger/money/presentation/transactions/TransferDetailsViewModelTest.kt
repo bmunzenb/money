@@ -2,6 +2,10 @@ package com.munzenberger.money.presentation.transactions
 
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.core.transaction.TransactionType
+import com.munzenberger.money.core.transaction.TransferInput
+import com.munzenberger.money.core.transaction.TransferInputError
+import com.munzenberger.money.core.transaction.UpdateTransferResult
+import com.munzenberger.money.core.transaction.UpdateTransferUseCase
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.account.Account
@@ -17,10 +21,15 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
+import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,13 +50,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+// One test class for the whole form, so its fixtures are shared; it grows with the form's fields.
+@Suppress("LargeClass")
 class TransferDetailsViewModelTest {
 
+    private val navigator = Navigator()
     private val fixture = MoneyRepositoryControllerFixture()
 
     // The real use case, a thin read over the repository mock, so these tests cover how the form treats a missing or
     // unreadable transfer without restating the use case's mapping in a mock.
     private val getTransferEntry = GetTransferEntryUseCase()
+    private val updateTransfer = mockk<UpdateTransferUseCase>()
 
     private val unreconciled = TransactionStatus(TransactionStatusId(1), TransactionStatusConstant.Unreconciled)
     private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
@@ -72,10 +85,14 @@ class TransferDetailsViewModelTest {
         orderInTransaction = 0,
     )
 
+    private val route = Route.TransferDetails(existingTransfer.id)
+
     private fun viewModel() = TransferDetailsViewModel(
-        Route.TransferDetails(existingTransfer.id),
+        route,
         fixture.controller,
+        navigator,
         getTransferEntry,
+        updateTransfer,
     )
 
     private fun repository(
@@ -504,5 +521,231 @@ class TransferDetailsViewModelTest {
         viewModel.onAccountChange(savings)
 
         assertTrue(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `onAccountChange to another account clears the account error`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns
+            UpdateTransferResult.Invalid(setOf(TransferInputError.TransferToOwnAccount))
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onSaveClick()
+
+        viewModel.onAccountChange(everyday)
+
+        assertNull(viewModel.state.value.accountError)
+    }
+
+    @Test
+    fun `onAccountChange to the selected account keeps the account error`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns
+            UpdateTransferResult.Invalid(setOf(TransferInputError.TransferToOwnAccount))
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onSaveClick()
+
+        viewModel.onAccountChange(savings)
+
+        assertEquals(TransferAccountError.TransferToOwnAccount, viewModel.state.value.accountError)
+    }
+
+    @Test
+    fun `onBackClick pops the transfer's route from the back stack`() {
+        navigator.navigate { clear(); add(Route.AccountRegister(savings.id)); add(route) }
+        val viewModel = viewModel()
+
+        viewModel.onBackClick()
+
+        assertEquals(listOf(Route.AccountRegister(savings.id)), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onSaveClick passes the form's values to the use case`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns UpdateTransferResult.Invalid(emptySet())
+        val repository = repository()
+        val viewModel = viewModel()
+        fixture.connect(repository)
+        viewModel.onAccountChange(everyday)
+        viewModel.onTypeChange(TransactionType.Decrease)
+        viewModel.onNumberChange("1043")
+        viewModel.onAmountChange("12.50")
+        viewModel.onMemoChange("Monthly savings")
+        viewModel.onClearedChange(true)
+
+        viewModel.onSaveClick()
+
+        coVerify {
+            updateTransfer(
+                repository,
+                existingTransfer,
+                TransferInput(
+                    accountId = everyday.id,
+                    type = TransactionType.Decrease,
+                    number = "1043",
+                    amount = "12.50",
+                    memo = "Monthly savings",
+                    isCleared = true,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `onSaveClick is ignored until the transfer is loaded`() {
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { updateTransfer(any(), any(), any()) }
+    }
+
+    @Test
+    fun `onSaveClick is ignored when the transfer can't be loaded`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(transfer = flowOf(null)))
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { updateTransfer(any(), any(), any()) }
+    }
+
+    @Test
+    fun `saving fails without an open repository`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        fixture.controller.close()
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { updateTransfer(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a missing account and an invalid amount are marked as errors when saving`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns UpdateTransferResult.Invalid(
+            setOf(TransferInputError.MissingAccount, TransferInputError.InvalidAmount)
+        )
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+
+        assertEquals(TransferAccountError.Missing, viewModel.state.value.accountError)
+        assertTrue(viewModel.state.value.isAmountError)
+        assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `a transfer to its transaction's own account is marked as an error when saving`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns
+            UpdateTransferResult.Invalid(setOf(TransferInputError.TransferToOwnAccount))
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+
+        assertEquals(TransferAccountError.TransferToOwnAccount, viewModel.state.value.accountError)
+        assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `valid fields are not marked as errors when saving`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returnsMany listOf(
+            UpdateTransferResult.Invalid(setOf(TransferInputError.MissingAccount, TransferInputError.InvalidAmount)),
+            UpdateTransferResult.Invalid(emptySet()),
+        )
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onSaveClick()
+
+        viewModel.onSaveClick()
+
+        assertNull(viewModel.state.value.accountError)
+        assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `the form is saving until the use case returns`() = runTest {
+        val result = CompletableDeferred<UpdateTransferResult>()
+        coEvery { updateTransfer(any(), any(), any()) } coAnswers { result.await() }
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+        assertEquals(SaveState.Saving, viewModel.state.value.saveState)
+
+        result.complete(UpdateTransferResult.Failure(IllegalStateException("write failed")))
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `onSaveClick is ignored while already saving`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } coAnswers
+            { CompletableDeferred<UpdateTransferResult>().await() }
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+        viewModel.onSaveClick()
+
+        coVerify(exactly = 1) { updateTransfer(any(), any(), any()) }
+    }
+
+    @Test
+    fun `onBackClick is ignored while saving`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } coAnswers
+            { CompletableDeferred<UpdateTransferResult>().await() }
+        navigator.navigate { clear(); add(Route.AccountRegister(savings.id)); add(route) }
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onSaveClick()
+
+        viewModel.onBackClick()
+
+        assertEquals(listOf(Route.AccountRegister(savings.id), route), navigator.backStack.value)
+    }
+
+    @Test
+    fun `saving successfully pops the transfer's route from the back stack`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns UpdateTransferResult.Success(existingTransfer)
+        navigator.navigate { clear(); add(Route.AccountRegister(savings.id)); add(route) }
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+
+        assertEquals(listOf(Route.AccountRegister(savings.id)), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a save that finishes after leaving the screen doesn't pop another screen`() = runTest {
+        val result = CompletableDeferred<UpdateTransferResult>()
+        coEvery { updateTransfer(any(), any(), any()) } coAnswers { result.await() }
+        navigator.navigate { clear(); add(Route.AccountRegister(savings.id)); add(route) }
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onSaveClick()
+        navigator.navigate { clear(); add(Route.CategoryList) }
+        result.complete(UpdateTransferResult.Success(existingTransfer))
+
+        assertEquals(listOf(Route.CategoryList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a failed save can be retried`() = runTest {
+        coEvery { updateTransfer(any(), any(), any()) } returns
+            UpdateTransferResult.Failure(IllegalStateException("write failed"))
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onSaveClick()
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+
+        viewModel.onSaveClick()
+
+        coVerify(exactly = 2) { updateTransfer(any(), any(), any()) }
     }
 }
