@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.loadedOrEmpty
+import com.munzenberger.money.presentation.state.loadedOrNull
+import com.munzenberger.money.presentation.state.toLoadState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +32,12 @@ class TransferDetailsViewModel(
     val state: StateFlow<TransferDetailsUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            repositoryController.resultFlow { it.accounts }.collect { result ->
+                val accounts = result.map { accounts -> accounts.sortedBy { it.name.lowercase() } }.toLoadState()
+                _state.update { it.copy(accounts = accounts).withInitialAccount() }
+            }
+        }
         viewModelScope.launch { loadExistingTransfer() }
     }
 
@@ -47,7 +58,32 @@ class TransferDetailsViewModel(
                 isAmountError = false,
                 memo = transfer.memo.orEmpty(),
                 isCleared = transfer.status.value == TransactionStatusConstant.Cleared,
-            )
+            ).withInitialAccount()
+        }
+    }
+
+    /**
+     * Selects the transfer entry's saved account, once both it and the accounts are loaded. Only while none is
+     * selected, so a reload keeps the user's choice.
+     */
+    private fun TransferDetailsUiState.withInitialAccount(): TransferDetailsUiState {
+        if (account != null) return this
+        val accountId = existingTransfer.loadedOrNull?.accountId
+        return copy(account = accounts.loadedOrEmpty.find { it.id == accountId })
+    }
+
+    /**
+     * Selects [account]. A transfer cleared in one account hasn't cleared in another, so changing to another account
+     * unchecks it, and changing back to the saved account puts back whether it was saved as cleared.
+     */
+    fun onAccountChange(account: Account) {
+        _state.update { state ->
+            if (account.id == state.account?.id) return@update state
+            val savedTransfer = state.existingTransfer.loadedOrNull
+            val isCleared = savedTransfer?.takeIf { it.accountId == account.id }
+                ?.let { it.status.value == TransactionStatusConstant.Cleared }
+                ?: false
+            state.copy(account = account, isCleared = isCleared)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.munzenberger.money.presentation.transactions
 
+import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.presentation.state.LoadState
@@ -12,6 +13,13 @@ data class TransferDetailsUiState(
      * it's loaded.
      */
     val existingTransfer: LoadState<TransferEntry> = LoadState.Loading,
+    /** The accounts the transfer entry can be in, sorted by name. */
+    val accounts: LoadState<List<Account>> = LoadState.Loading,
+    /**
+     * The transfer entry's account, selected from [accounts]: the saved account once both it and the transfer are
+     * loaded, or null until then.
+     */
+    val account: Account? = null,
     /** The transfer's number, such as a check number: the saved number once the transfer is loaded. */
     val number: String = "",
     /**
@@ -30,7 +38,14 @@ data class TransferDetailsUiState(
      */
     val isCleared: Boolean = false,
 ) {
-    /** Whether the transfer was reconciled, so it stays reconciled when it's saved, rather than taking [isCleared]. */
+    /**
+     * Whether the transfer was reconciled and is still in the account it was reconciled in, so it stays reconciled when
+     * it's saved, rather than taking [isCleared]. Moved to another account, it wasn't reconciled there.
+     */
     val isReconciled: Boolean
-        get() = existingTransfer.loadedOrNull?.status?.value == TransactionStatusConstant.Reconciled
+        get() {
+            val transfer = existingTransfer.loadedOrNull ?: return false
+            val isSameAccount = account == null || account.id == transfer.accountId
+            return transfer.status.value == TransactionStatusConstant.Reconciled && isSameAccount
+        }
 }

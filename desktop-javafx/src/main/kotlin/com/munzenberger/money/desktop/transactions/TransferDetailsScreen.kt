@@ -1,21 +1,28 @@
 package com.munzenberger.money.desktop.transactions
 
+import com.munzenberger.money.data.api.account.Account
+import com.munzenberger.money.desktop.accounts.AccountConverter
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
 import com.munzenberger.money.desktop.components.errorLabel
 import com.munzenberger.money.desktop.components.setError
 import com.munzenberger.money.desktop.components.setShown
 import com.munzenberger.money.desktop.components.setTextIfChanged
+import com.munzenberger.money.desktop.components.smallProgressIndicator
 import com.munzenberger.money.desktop.components.withError
+import com.munzenberger.money.desktop.components.withProgress
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.loadedOrEmpty
 import com.munzenberger.money.presentation.transactions.TransferDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.CheckBox
+import javafx.scene.control.ComboBox
 import javafx.scene.control.Label
 import javafx.scene.control.TextField
 import javafx.scene.layout.Priority
@@ -29,6 +36,16 @@ class TransferDetailsScreen(
     route: Route.TransferDetails,
 ) : VBox(Spacing.CONTROL_SPACING) {
     private val viewModel: TransferDetailsViewModel = scope.viewModel { parametersOf(route) }
+
+    // Choosing the account the state already has, as render does, leaves the ViewModel's account unchanged.
+    private val accountComboBox = ComboBox<Account>().apply {
+        converter = AccountConverter
+        setOnAction { value?.let(viewModel::onAccountChange) }
+    }
+
+    private val accountsProgress = smallProgressIndicator()
+
+    private val accountsError = errorLabel(strings.getString("accounts_load_error_message"))
 
     private val numberField = TextField().apply {
         maxWidth = NUMBER_MAX_WIDTH
@@ -61,6 +78,11 @@ class TransferDetailsScreen(
     }
 
     private val fields = FormGrid().apply {
+        addField(
+            strings.getString("transaction_account_label"),
+            accountComboBox,
+            accountComboBox.withProgress(accountsProgress).withError(accountsError),
+        )
         addField(strings.getString("transaction_number_label"), numberField)
         addField(
             strings.getString("transaction_amount_label"),
@@ -95,12 +117,30 @@ class TransferDetailsScreen(
 
     private fun render(state: TransferDetailsUiState) {
         content.setLoadState(state.existingTransfer)
+        renderAccount(state)
         numberField.setTextIfChanged(state.number)
         amountField.setTextIfChanged(state.amountText)
         amountField.setError(state.isAmountError)
         amountError.setShown(state.isAmountError)
         memoField.setTextIfChanged(state.memo)
         renderStatus(state)
+    }
+
+    private fun renderAccount(state: TransferDetailsUiState) {
+        val accounts = state.accounts.loadedOrEmpty
+        if (accountComboBox.items != accounts) {
+            accountComboBox.items.setAll(accounts)
+        }
+        accountComboBox.value = state.account
+        accountComboBox.isDisable = state.accounts is LoadState.Loading
+        accountComboBox.promptText = if (state.accounts is LoadState.Loading) {
+            strings.getString("loading_prompt")
+        } else {
+            null
+        }
+        accountsProgress.setShown(state.accounts is LoadState.Loading)
+        accountComboBox.setError(state.accounts is LoadState.Error)
+        accountsError.setShown(state.accounts is LoadState.Error)
     }
 
     private fun renderStatus(state: TransferDetailsUiState) {

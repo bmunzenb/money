@@ -3,7 +3,13 @@ package com.munzenberger.money.presentation.transactions
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
-import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.account.Account
+import com.munzenberger.money.data.api.account.AccountClass
+import com.munzenberger.money.data.api.account.AccountClassConstant
+import com.munzenberger.money.data.api.account.AccountClassId
+import com.munzenberger.money.data.api.account.AccountType
+import com.munzenberger.money.data.api.account.AccountTypeConstant
+import com.munzenberger.money.data.api.account.AccountTypeId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
@@ -17,6 +23,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -29,6 +36,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,9 +52,18 @@ class TransferDetailsViewModelTest {
     private val cleared = TransactionStatus(TransactionStatusId(2), TransactionStatusConstant.Cleared)
     private val reconciled = TransactionStatus(TransactionStatusId(3), TransactionStatusConstant.Reconciled)
 
+    private val checking = AccountType(
+        id = AccountTypeId(2),
+        accountClass = AccountClass(id = AccountClassId(1), value = AccountClassConstant.Asset),
+        value = AccountTypeConstant.Checking,
+    )
+
+    private val everyday = Account(name = "everyday", accountType = checking)
+    private val savings = Account(name = "Savings", accountType = checking)
+
     private val existingTransfer = TransferEntry(
         transactionId = TransactionId(),
-        accountId = AccountId(),
+        accountId = savings.id,
         amount = Money(-100),
         number = "1042",
         memo = "To savings",
@@ -60,10 +77,13 @@ class TransferDetailsViewModelTest {
         getTransferEntry,
     )
 
-    private fun repository(transfer: Flow<TransferEntry?> = flowOf(existingTransfer)) =
-        mockk<MoneyRepository>(relaxUnitFun = true) {
-            every { transferEntryById(existingTransfer.id) } returns transfer
-        }
+    private fun repository(
+        transfer: Flow<TransferEntry?> = flowOf(existingTransfer),
+        accounts: Flow<List<Account>> = flowOf(listOf(everyday, savings)),
+    ) = mockk<MoneyRepository>(relaxUnitFun = true) {
+        every { transferEntryById(existingTransfer.id) } returns transfer
+        every { this@mockk.accounts } returns accounts
+    }
 
     @BeforeTest
     fun setUp() {
@@ -300,5 +320,149 @@ class TransferDetailsViewModelTest {
         viewModel.onAmountChange("12")
 
         assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `accounts are loading until a repository is connected`() {
+        val viewModel = viewModel()
+
+        assertEquals(LoadState.Loading, viewModel.state.value.accounts)
+        assertNull(viewModel.state.value.account)
+    }
+
+    @Test
+    fun `accounts are loaded sorted by name`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository())
+
+        assertEquals(LoadState.Loaded(listOf(everyday, savings)), viewModel.state.value.accounts)
+    }
+
+    @Test
+    fun `accounts are reloaded when they change`() = runTest {
+        val accounts = MutableStateFlow(listOf(savings))
+        val viewModel = viewModel()
+        fixture.connect(repository(accounts = accounts))
+
+        accounts.value = listOf(savings, everyday)
+
+        assertEquals(LoadState.Loaded(listOf(everyday, savings)), viewModel.state.value.accounts)
+    }
+
+    @Test
+    fun `accounts are an error when they can't be loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(accounts = flow { error("query failed") }))
+
+        assertEquals(LoadState.Error, viewModel.state.value.accounts)
+        assertNull(viewModel.state.value.account)
+    }
+
+    @Test
+    fun `the transfer selects its account once it and the accounts are loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository())
+
+        assertEquals(savings, viewModel.state.value.account)
+    }
+
+    @Test
+    fun `the transfer selects its account when the accounts load after it`() = runTest {
+        val accounts = MutableSharedFlow<List<Account>>()
+        val viewModel = viewModel()
+        fixture.connect(repository(accounts = accounts))
+
+        assertNull(viewModel.state.value.account)
+
+        accounts.emit(listOf(everyday, savings))
+
+        assertEquals(savings, viewModel.state.value.account)
+    }
+
+    @Test
+    fun `a transfer that can't be loaded selects no account`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(transfer = flowOf(null)))
+
+        assertNull(viewModel.state.value.account)
+    }
+
+    @Test
+    fun `reloading the accounts keeps the selected account`() = runTest {
+        val accounts = MutableStateFlow(listOf(everyday, savings))
+        val viewModel = viewModel()
+        fixture.connect(repository(accounts = accounts))
+
+        viewModel.onAccountChange(everyday)
+        accounts.value = listOf(savings, everyday)
+
+        assertEquals(everyday, viewModel.state.value.account)
+    }
+
+    @Test
+    fun `onAccountChange selects the account`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository())
+
+        viewModel.onAccountChange(everyday)
+
+        assertEquals(everyday, viewModel.state.value.account)
+    }
+
+    @Test
+    fun `onAccountChange to another account unchecks cleared`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = cleared))))
+
+        viewModel.onAccountChange(everyday)
+
+        assertFalse(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `onAccountChange back to the saved account puts back whether it was cleared`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = cleared))))
+        viewModel.onAccountChange(everyday)
+
+        viewModel.onAccountChange(savings)
+
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `onAccountChange to the selected account keeps cleared as the user set it`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository())
+        viewModel.onClearedChange(true)
+
+        viewModel.onAccountChange(savings)
+
+        assertTrue(viewModel.state.value.isCleared)
+    }
+
+    @Test
+    fun `a reconciled transfer moved to another account isn't reconciled`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = reconciled))))
+
+        viewModel.onAccountChange(everyday)
+
+        assertFalse(viewModel.state.value.isReconciled)
+    }
+
+    @Test
+    fun `a reconciled transfer moved back to its account is reconciled`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(status = reconciled))))
+        viewModel.onAccountChange(everyday)
+
+        viewModel.onAccountChange(savings)
+
+        assertTrue(viewModel.state.value.isReconciled)
     }
 }
