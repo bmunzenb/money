@@ -25,6 +25,7 @@ import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import javafx.scene.input.KeyCode
 import javafx.scene.input.MouseButton
 import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
@@ -44,9 +45,11 @@ import java.time.LocalDate
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
  *
- * Double-clicking an entry's row, or choosing Open Details from its context menu, calls [onEntryClick] with the entry.
- * A transaction's context menu also has Delete Transaction, which calls [onDeleteTransactionClick] with its id to ask
- * the user to confirm deleting it; a transfer's doesn't, since it's an entry of another account's transaction.
+ * Double-clicking an entry's row, pressing Enter while it's selected, or choosing Open Details from its context menu,
+ * calls [onEntryClick] with the entry.
+ * A transaction's context menu also has Delete Transaction, which, like pressing Delete while it's selected, calls
+ * [onDeleteTransactionClick] with its id to ask the user to confirm deleting it; a transfer's doesn't, since it's an
+ * entry of another account's transaction.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
@@ -114,6 +117,21 @@ class AccountRegisterTable(
         )
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
         setRowFactory { AccountRegisterTableRow() }
+        // Opens the selected entry's details on Enter, as a double click does, and asks to delete the selected
+        // transaction on Delete, as its context menu does. A transfer can't be deleted from here, so Delete ignores it.
+        setOnKeyPressed { event ->
+            when (event.code) {
+                KeyCode.ENTER -> selectionModel.selectedItem?.let {
+                    onEntryClick(it)
+                    event.consume()
+                }
+                KeyCode.DELETE -> (selectionModel.selectedItem as? RegisterEntry.Transaction)?.let {
+                    onDeleteTransactionClick(it.transactionId)
+                    event.consume()
+                }
+                else -> {}
+            }
+        }
     }
 
     /**
