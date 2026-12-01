@@ -174,10 +174,12 @@ class AccountRegisterTable(
     private inner class AccountRegisterTableRow : TableRow<RegisterEntry>() {
         // The row reuses its menus for whichever entry it shows: a transfer's shows its details, and a transaction's
         // can also delete it.
-        private val transferContextMenu = ContextMenu(detailsMenuItem())
+        private val transferContextMenu = ContextMenu(
+            detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title"))
+        )
 
         private val transactionContextMenu = ContextMenu(
-            detailsMenuItem(),
+            detailsMenuItem(strings.getString("register_transaction_entry_menu_item_title")),
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
                 setOnAction {
@@ -186,7 +188,7 @@ class AccountRegisterTable(
             },
         )
 
-        private fun detailsMenuItem() = MenuItem(strings.getString("register_entry_menu_item_title")).apply {
+        private fun detailsMenuItem(text: String) = MenuItem(text).apply {
             styleClass += "default-menu-item"
             setOnAction { item?.let(onEntryClick) }
         }
