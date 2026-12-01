@@ -40,6 +40,7 @@ class TransactionSplitScreen(scope: ScreenScope, route: Route.TransactionSplit) 
         onMemoChange = viewModel::onEntryMemoChange,
         onAmountChange = viewModel::onEntryAmountChange,
         onAmountFocusLost = viewModel::onEntryAmountFocusLost,
+        onRemove = viewModel::onRemoveEntryClick,
     ).apply {
         setVgrow(this, Priority.ALWAYS)
         selectionModel.selectedIndexProperty().addListener { _, _, _ -> updateEntryButtons() }

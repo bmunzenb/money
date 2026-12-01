@@ -28,12 +28,13 @@ import kotlin.uuid.Uuid
  *
  * Clicking a row that's already selected, or double-clicking any row, edits that row, with the focus in the field of
  * the cell clicked. Pressing Enter or F2 while the table has the focus edits the selected row, with the focus in its
- * category's field. A row's category is edited in a combo box, as in the transaction form, and each change to its text
- * is passed to [onCategoryChange] with the entry's key. Its memo is edited in a text field, and each change to it is
- * passed to [onMemoChange]. Its amount is edited in a text field, as in the transaction form: each change to its text
- * is passed to [onAmountChange], and leaving it to [onAmountFocusLost]. Pressing Enter, or the focus or a mouse press
- * leaving the row, stops editing it, keeping its changes. Pressing Escape cancels editing it, passing its category,
- * memo and amount as they were when editing started back to the same handlers.
+ * category's field. Pressing Delete while the table has the focus removes the selected row, passing its key to
+ * [onRemove], as the Remove button does. A row's category is edited in a combo box, as in the transaction form, and
+ * each change to its text is passed to [onCategoryChange] with the entry's key. Its memo is edited in a text field,
+ * and each change to it is passed to [onMemoChange]. Its amount is edited in a text field, as in the transaction form:
+ * each change to its text is passed to [onAmountChange], and leaving it to [onAmountFocusLost]. Pressing Enter, or the
+ * focus or a mouse press leaving the row, stops editing it, keeping its changes. Pressing Escape cancels editing it,
+ * passing its category, memo and amount as they were when editing started back to the same handlers.
  *
  * Each row holds its entry in a property, so a change to an entry, such as the user typing in one of its fields,
  * updates the row's cells in place. Replacing a row in the table's items would instead have the table rebuild all its
@@ -47,6 +48,7 @@ internal class TransactionSplitTable(
     private val onMemoChange: (key: Uuid, memo: String) -> Unit,
     private val onAmountChange: (key: Uuid, amountText: String) -> Unit,
     private val onAmountFocusLost: (key: Uuid) -> Unit,
+    private val onRemove: (key: Uuid) -> Unit,
 ) : TableView<TransactionSplitRow>() {
 
     /** The row being edited, and the column whose field takes the focus as editing starts; null while none is. */
@@ -134,6 +136,16 @@ internal class TransactionSplitTable(
             val canEdit = editingRow.value == null && selectionModel.selectedItem != null
             if (isEditKey && event.target === this && canEdit) {
                 editSelectedRow()
+                event.consume()
+            }
+        }
+
+        // Delete on the table itself, rather than in a row's field where it edits the text, removes the selected row,
+        // as the Remove button does.
+        addEventFilter(KeyEvent.KEY_PRESSED) { event ->
+            val selectedKey = selectionModel.selectedItem?.key?.takeIf { editingRow.value == null }
+            if (event.code == KeyCode.DELETE && event.target === this && selectedKey != null) {
+                onRemove(selectedKey)
                 event.consume()
             }
         }
