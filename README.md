@@ -1,10 +1,10 @@
 This is a Kotlin JVM project with a JavaFX desktop app.
 
-* [/desktop-javafx](./desktop-javafx/src) is the JavaFX desktop app: the UI, stylesheet, and string resources.
-* [/presentation](./presentation/src) is the UI-independent presentation layer: ViewModels, navigation,
+* [/desktop-javafx](./desktop-javafx) is the JavaFX desktop app: the UI, stylesheet, and string resources.
+* [/presentation](./presentation) is the UI-independent presentation layer: ViewModels, navigation,
   and dependency injection.
-* [/core](./core/src) holds the use cases (business logic).
-* [/data-api](./data-api/src) defines the repository interfaces, and [/data-sql](./data-sql/src)
+* [/core](./core) holds the use cases (business logic).
+* [/data-api](./data-api) defines the repository interfaces, and [/data-sql](./data-sql)
   implements them with SQLDelight.
 
 Module dependencies (solid arrows are `api`, dashed arrows are `implementation`):
