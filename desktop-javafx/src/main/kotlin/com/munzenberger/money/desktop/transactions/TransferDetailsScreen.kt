@@ -3,6 +3,7 @@ package com.munzenberger.money.desktop.transactions
 import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.desktop.accounts.AccountConverter
+import com.munzenberger.money.desktop.components.FormFooter
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
 import com.munzenberger.money.desktop.components.errorLabel
@@ -21,11 +22,15 @@ import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.register.RegisterAmountColumns
 import com.munzenberger.money.presentation.register.registerAmountColumns
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
+import com.munzenberger.money.presentation.transactions.TransferAccountError
 import com.munzenberger.money.presentation.transactions.TransferDetailsUiState
 import com.munzenberger.money.presentation.transactions.TransferDetailsViewModel
 import javafx.geometry.Insets
 import javafx.geometry.Pos
+import javafx.scene.control.Button
+import javafx.scene.control.ButtonBar
 import javafx.scene.control.CheckBox
 import javafx.scene.control.ComboBox
 import javafx.scene.control.Label
@@ -52,7 +57,8 @@ class TransferDetailsScreen(
 
     private val accountsProgress = smallProgressIndicator()
 
-    private val accountsError = errorLabel(strings.getString("accounts_load_error_message"))
+    // Says why the account can't be used: the accounts failed to load, none is chosen, or it's the transaction's own.
+    private val accountsError = errorLabel()
 
     // Titled for the selected account's type, as the register's amount columns are, and in the same order.
     private val decreaseRadioButton = RadioButton().apply { userData = TransactionType.Decrease }
@@ -127,8 +133,24 @@ class TransferDetailsScreen(
         )
     }
 
-    // The fields take the form's extra height.
-    private val form = VBox(Spacing.CONTROL_SPACING, fields).apply {
+    private val saveError = errorLabel(strings.getString("save_transfer_error_message"))
+
+    private val saveButton = Button(strings.getString("save_button_title")).apply {
+        isDefaultButton = true
+        ButtonBar.setButtonData(this, ButtonBar.ButtonData.OK_DONE)
+        setOnAction { viewModel.onSaveClick() }
+    }
+
+    private val cancelButton = Button(strings.getString("cancel_button_title")).apply {
+        isCancelButton = true
+        ButtonBar.setButtonData(this, ButtonBar.ButtonData.CANCEL_CLOSE)
+        setOnAction { viewModel.onBackClick() }
+    }
+
+    private val footer = FormFooter(fields, saveButton, cancelButton)
+
+    // The fields take the form's extra height, so the save error and the footer stay at the bottom of the screen.
+    private val form = VBox(Spacing.CONTROL_SPACING, fields, saveError, footer).apply {
         setVgrow(fields, Priority.ALWAYS)
     }
 
@@ -143,8 +165,20 @@ class TransferDetailsScreen(
         scope.collect(viewModel.state, ::render)
     }
 
+    /** Goes back as Cancel does, unless the transfer is saving. */
+    fun onCloseRequest() = viewModel.onBackClick()
+
     private fun render(state: TransferDetailsUiState) {
         content.setLoadState(state.existingTransfer)
+
+        // The form is locked while saving, so what's saved is what's on screen.
+        val isSaving = state.saveState == SaveState.Saving
+        fields.isDisable = isSaving
+        saveButton.isDisable = !state.canSave
+        cancelButton.isDisable = isSaving
+        footer.setProgressShown(isSaving)
+        saveError.setShown(state.saveState == SaveState.Failed)
+
         renderAccount(state)
         renderType(state)
         numberField.setTextIfChanged(state.number)
@@ -168,8 +202,16 @@ class TransferDetailsScreen(
             null
         }
         accountsProgress.setShown(state.accounts is LoadState.Loading)
-        accountComboBox.setError(state.accounts is LoadState.Error)
-        accountsError.setShown(state.accounts is LoadState.Error)
+
+        // A failed load leaves nothing to choose, so its message takes the place of the account's error.
+        val messageKey = if (state.accounts is LoadState.Error) {
+            "accounts_load_error_message"
+        } else {
+            state.accountError?.messageKey
+        }
+        accountComboBox.setError(messageKey != null)
+        accountsError.text = messageKey?.let(strings::getString)
+        accountsError.setShown(messageKey != null)
     }
 
     private fun renderType(state: TransferDetailsUiState) {
@@ -190,6 +232,12 @@ class TransferDetailsScreen(
         clearedCheckBox.setShown(!state.isReconciled)
         reconciledLabel.setShown(state.isReconciled)
     }
+
+    private val TransferAccountError.messageKey: String
+        get() = when (this) {
+            TransferAccountError.Missing -> "transaction_account_error_message"
+            TransferAccountError.TransferToOwnAccount -> "transaction_own_account_error_message"
+        }
 
     private companion object {
         const val PREF_WIDTH = 500.0
