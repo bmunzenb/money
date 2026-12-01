@@ -39,10 +39,9 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         is Route.TransactionSplit -> TransactionSplitScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("transaction_split_title"), screen::onCloseRequest)
         }
-        is Route.TransferDetails -> Destination.Dialog(
-            TransferDetailsScreen(scope, route),
-            strings.getString("transfer_details_title"),
-        )
+        is Route.TransferDetails -> TransferDetailsScreen(scope, route).let { screen ->
+            Destination.Dialog(screen, strings.getString("transfer_details_title"), screen::onCloseRequest)
+        }
         Route.Portfolio -> Destination.Screen(placeholderScreen(route))
         Route.Schedule -> Destination.Screen(placeholderScreen(route))
     }
