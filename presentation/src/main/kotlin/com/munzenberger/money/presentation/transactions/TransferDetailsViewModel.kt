@@ -3,6 +3,7 @@ package com.munzenberger.money.presentation.transactions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
+import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
@@ -49,12 +50,15 @@ class TransferDetailsViewModel(
         val transfer = repositoryController.flow { getTransferEntry(it, route.transferEntryId) }.first().getOrNull()
             ?: return _state.update { it.copy(existingTransfer = LoadState.Error) }
 
+        // The entry's amount is from the transaction's account, so it's negated for the transfer's account.
+        val amount = -transfer.amount
+        val type = TransactionType.of(amount)
         _state.update { state ->
             state.copy(
                 existingTransfer = LoadState.Loaded(transfer),
+                type = type,
                 number = transfer.number.orEmpty(),
-                // The entry's amount is from the transaction's account, so it's negated for the transfer's account.
-                amountText = (-transfer.amount).toString(asCurrency = false),
+                amountText = (if (type == TransactionType.Decrease) -amount else amount).toString(asCurrency = false),
                 isAmountError = false,
                 memo = transfer.memo.orEmpty(),
                 isCleared = transfer.status.value == TransactionStatusConstant.Cleared,
@@ -85,6 +89,10 @@ class TransferDetailsViewModel(
                 ?: false
             state.copy(account = account, isCleared = isCleared)
         }
+    }
+
+    fun onTypeChange(type: TransactionType) {
+        _state.update { it.copy(type = type) }
     }
 
     fun onNumberChange(number: String) {
