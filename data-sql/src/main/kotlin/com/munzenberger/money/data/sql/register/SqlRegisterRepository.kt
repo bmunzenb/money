@@ -141,6 +141,7 @@ internal class SqlRegisterRepository(
         database.registerQueries
             .selectTransfers(accountId) {
                 transferEntryId,
+                transactionId,
                 payeeId,
                 payeeName,
                 date,
@@ -155,6 +156,7 @@ internal class SqlRegisterRepository(
                 ->
                 TransferRow(
                     transferEntryId = TransferEntryId(transferEntryId),
+                    transactionId = TransactionId(transactionId),
                     payeeId = payeeId?.let { PayeeId(it) },
                     payeeName = payeeName,
                     date = LocalDate.fromEpochDays(date),
@@ -246,6 +248,7 @@ internal class SqlRegisterRepository(
 
     private data class TransferRow(
         val transferEntryId: TransferEntryId,
+        val transactionId: TransactionId,
         val payeeId: PayeeId?,
         val payeeName: String?,
         val date: LocalDate,
@@ -265,6 +268,7 @@ internal class SqlRegisterRepository(
             toEntry = { balance ->
                 RegisterEntry.Transfer(
                     transferEntryId = transferEntryId,
+                    transactionId = transactionId,
                     payeeId = payeeId,
                     payeeName = payeeName,
                     date = date,

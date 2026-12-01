@@ -11,6 +11,7 @@ import com.munzenberger.money.data.api.transaction.TransferEntryId
 import kotlinx.datetime.LocalDate
 
 sealed class RegisterEntry {
+    abstract val transactionId: TransactionId
     abstract val payeeId: PayeeId?
     abstract val payeeName: String?
     abstract val date: LocalDate
@@ -21,7 +22,7 @@ sealed class RegisterEntry {
     abstract val status: TransactionStatus
 
     data class Transaction(
-        val transactionId: TransactionId,
+        override val transactionId: TransactionId,
         override val payeeId: PayeeId?,
         override val payeeName: String?,
         override val date: LocalDate,
@@ -56,6 +57,7 @@ sealed class RegisterEntry {
 
     data class Transfer(
         val transferEntryId: TransferEntryId,
+        override val transactionId: TransactionId,
         override val payeeId: PayeeId?,
         override val payeeName: String?,
         override val date: LocalDate,

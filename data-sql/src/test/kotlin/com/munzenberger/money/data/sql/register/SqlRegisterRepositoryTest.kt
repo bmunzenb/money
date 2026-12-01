@@ -313,6 +313,7 @@ class SqlRegisterRepositoryTest {
 
             val expected = RegisterEntry.Transfer(
                 transferEntryId = transfer.id,
+                transactionId = transaction.id,
                 payeeId = payee.id,
                 payeeName = "Bank",
                 date = LocalDate(2024, 2, 1),
