@@ -49,6 +49,7 @@ WHERE t.account_id = ?;
 selectTransfers:
 SELECT
     TransferEntry.id AS id,
+    t.id AS transaction_id,
     t.payee_id AS payee_id,
     Payee.name AS payee_name,
     t.date AS date,

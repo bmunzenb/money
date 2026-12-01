@@ -125,6 +125,7 @@ class AccountRegisterScreen(
             }
         },
         onDeleteTransactionClick = viewModel::onDeleteTransactionClick,
+        onTransferTransactionClick = viewModel::onTransactionClick,
     ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
