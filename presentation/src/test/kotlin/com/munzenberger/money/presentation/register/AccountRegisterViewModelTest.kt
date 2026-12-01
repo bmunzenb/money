@@ -232,6 +232,7 @@ class AccountRegisterViewModelTest {
         val purchase = entry.copy(entries = listOf(categoryEntry))
         val transfer = RegisterEntry.Transfer(
             transferEntryId = TransferEntryId(),
+            transactionId = TransactionId(),
             payeeId = null,
             payeeName = null,
             date = LocalDate(2026, 1, 20),
