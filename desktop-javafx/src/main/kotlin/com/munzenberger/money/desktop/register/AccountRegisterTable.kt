@@ -49,13 +49,15 @@ import java.time.LocalDate
  * calls [onEntryClick] with the entry.
  * A transaction's context menu also has Delete Transaction, which, like pressing Delete while it's selected, calls
  * [onDeleteTransactionClick] with its id to ask the user to confirm deleting it; a transfer's doesn't, since it's an
- * entry of another account's transaction.
+ * entry of another account's transaction. A transfer's context menu instead has Open Transaction Details, which calls
+ * [onTransferTransactionClick] with the id of that transaction.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
     private val onEntryClick: (RegisterEntry) -> Unit,
     private val onDeleteTransactionClick: (TransactionId) -> Unit,
-) : TableView<RegisterEntry>() {
+    private val onTransferTransactionClick: (TransactionId) -> Unit,
+): TableView<RegisterEntry>() {
 
     private val numberColumn = column(id = "number", titleKey = "register_number_column_title") {
         it.number.orEmpty()
@@ -172,10 +174,15 @@ class AccountRegisterTable(
     // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
     // menu and shows their entry's details on a double click.
     private inner class AccountRegisterTableRow : TableRow<RegisterEntry>() {
-        // The row reuses its menus for whichever entry it shows: a transfer's shows its details, and a transaction's
-        // can also delete it.
+        // The row reuses its menus for whichever entry it shows: a transfer's shows its details or those of the
+        // transaction it belongs to, and a transaction's can also delete it.
         private val transferContextMenu = ContextMenu(
-            detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title"))
+            detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title")),
+            MenuItem(strings.getString("register_transfer_transaction_menu_item_title")).apply {
+                setOnAction {
+                    (item as? RegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
+                }
+            },
         )
 
         private val transactionContextMenu = ContextMenu(
