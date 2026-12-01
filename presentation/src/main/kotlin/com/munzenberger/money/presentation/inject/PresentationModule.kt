@@ -13,6 +13,7 @@ import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
 import com.munzenberger.money.core.transaction.UpdateTransactionUseCase
+import com.munzenberger.money.core.transaction.UpdateTransferUseCase
 import com.munzenberger.money.presentation.AppViewModel
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
 import com.munzenberger.money.presentation.accounts.AccountListViewModel
@@ -46,6 +47,7 @@ val presentationModule = module {
     factory { CreateTransactionUseCase() }
     factory { DeleteTransactionUseCase() }
     factory { UpdateTransactionUseCase() }
+    factory { UpdateTransferUseCase() }
     factory { GetTransactionUseCase() }
     factory { GetTransferEntryUseCase() }
     factory { GetCategoriesUseCase() }
