@@ -1,6 +1,7 @@
 package com.munzenberger.money.presentation.transactions
 
 import com.munzenberger.money.core.transaction.GetTransferEntryUseCase
+import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.account.Account
@@ -126,15 +127,54 @@ class TransferDetailsViewModelTest {
     }
 
     @Test
-    fun `a transfer's amount is shown from the transfer's account, without an error`() = runTest {
+    fun `a transfer is a decrease while it's loading`() {
+        assertEquals(TransactionType.Decrease, viewModel().state.value.type)
+    }
+
+    @Test
+    fun `a transfer into the transfer's account is an increase by its amount`() = runTest {
+        val viewModel = viewModel()
+
+        // The transaction's account goes down by 1.00, so the transfer's account goes up by it.
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(amount = Money(-100)))))
+
+        assertEquals(TransactionType.Increase, viewModel.state.value.type)
+        assertEquals(Money(100).toString(asCurrency = false), viewModel.state.value.amountText)
+    }
+
+    @Test
+    fun `a transfer out of the transfer's account is a decrease by its amount, without an error`() = runTest {
         val viewModel = viewModel()
         viewModel.onAmountChange("lots")
         viewModel.onAmountFocusLost()
 
+        // The transaction's account goes up by 1,234.50, so the transfer's account goes down by it.
         fixture.connect(repository(transfer = flowOf(existingTransfer.copy(amount = Money(123450)))))
 
-        assertEquals(Money(-123450).toString(asCurrency = false), viewModel.state.value.amountText)
+        assertEquals(TransactionType.Decrease, viewModel.state.value.type)
+        assertEquals(Money(123450).toString(asCurrency = false), viewModel.state.value.amountText)
         assertFalse(viewModel.state.value.isAmountError)
+    }
+
+    @Test
+    fun `a zero transfer is an increase`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(transfer = flowOf(existingTransfer.copy(amount = Money(0)))))
+
+        assertEquals(TransactionType.Increase, viewModel.state.value.type)
+        assertEquals(Money(0).toString(asCurrency = false), viewModel.state.value.amountText)
+    }
+
+    @Test
+    fun `onTypeChange sets the type and keeps the amount`() {
+        val viewModel = viewModel()
+        viewModel.onAmountChange("12.50")
+
+        viewModel.onTypeChange(TransactionType.Increase)
+
+        assertEquals(TransactionType.Increase, viewModel.state.value.type)
+        assertEquals("12.50", viewModel.state.value.amountText)
     }
 
     @Test

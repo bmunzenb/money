@@ -1,5 +1,6 @@
 package com.munzenberger.money.presentation.transactions
 
+import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransferEntry
@@ -20,12 +21,17 @@ data class TransferDetailsUiState(
      * loaded, or null until then.
      */
     val account: Account? = null,
+    /**
+     * Whether the transfer raises or lowers the balance of the transfer entry's account, the one whose register the
+     * transfer was opened from: the type of the saved amount from that account once the transfer is loaded. That's the
+     * opposite of the type from the transaction's account, since the entry's amount is from there.
+     */
+    val type: TransactionType = TransactionType.Decrease,
     /** The transfer's number, such as a check number: the saved number once the transfer is loaded. */
     val number: String = "",
     /**
-     * The text in the amount field: once the transfer is loaded, the saved amount as it changes the balance of the
-     * transfer entry's account, the one whose register the transfer was opened from. That's the negation of the entry's
-     * amount, which is from the transaction's account. It may not be a valid amount while the user is typing.
+     * The text in the amount field: once the transfer is loaded, the saved amount as entered for a transfer of [type],
+     * so it isn't negative unless the user types it so. It may not be a valid amount while the user is typing.
      */
     val amountText: String = "",
     /** Whether [amountText] should be shown as not a valid amount; only set once the user leaves the field. */
