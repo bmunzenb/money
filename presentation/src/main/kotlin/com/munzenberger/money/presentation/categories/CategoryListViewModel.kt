@@ -55,8 +55,10 @@ class CategoryListViewModel(
         navigator.navigate { add(Route.NewCategory) }
     }
 
+    @Suppress("UnusedParameter")
     fun onCategoryClick(category: Category) {
-        // navigate to the category details screen
+        // Navigation to the category details screen will go here once that route exists, so the category isn't used
+        // yet.
     }
 
     fun onCategorySettingsClick(category: Category) {
