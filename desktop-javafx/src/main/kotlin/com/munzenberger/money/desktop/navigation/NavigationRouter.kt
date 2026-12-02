@@ -2,6 +2,7 @@ package com.munzenberger.money.desktop.navigation
 
 import com.munzenberger.money.desktop.accounts.AccountSettingsScreen
 import com.munzenberger.money.desktop.accounts.AccountListScreen
+import com.munzenberger.money.desktop.categories.CategoryListScreen
 import com.munzenberger.money.desktop.register.AccountRegisterScreen
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
@@ -28,7 +29,7 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
             Destination.Dialog(screen, strings.getString("account_settings_title"), screen::onCloseRequest)
         }
         is Route.AccountRegister -> Destination.Screen(AccountRegisterScreen(scope, route))
-        Route.CategoryList -> Destination.Screen(placeholderScreen(route))
+        Route.CategoryList -> Destination.Screen(CategoryListScreen(scope))
         Route.PayeeList -> Destination.Screen(placeholderScreen(route))
         is Route.NewTransaction -> TransactionDetailsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("new_transaction_title"), screen::onCloseRequest)

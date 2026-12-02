@@ -1,8 +1,10 @@
 package com.munzenberger.money.presentation.categories
 
-import com.munzenberger.money.data.api.category.Category
+import com.munzenberger.money.core.category.CategoryGroup
+import com.munzenberger.money.core.category.CategoryGrouping
 import com.munzenberger.money.presentation.state.LoadState
 
 data class CategoryListUiState(
-    val categories: LoadState<List<Category>> = LoadState.Loading,
+    val grouping: CategoryGrouping = CategoryGrouping.None,
+    val groups: LoadState<List<CategoryGroup>> = LoadState.Loading,
 )
