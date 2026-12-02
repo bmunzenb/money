@@ -8,6 +8,7 @@ import javafx.beans.property.ReadOnlyStringWrapper
 import javafx.css.PseudoClass
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
+import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TreeItem
 import javafx.scene.control.TreeTableColumn
 import javafx.scene.control.TreeTableRow
@@ -18,7 +19,7 @@ import javafx.scene.input.MouseButton
  * The category list's tree table. Each group is a top-level row, with its categories' trees beneath it, each category
  * with its subcategories beneath it, except the [CategoryGroup.All] group, whose top-level categories are the
  * top-level rows. Every row starts expanded. Double-clicking a category's row calls [onCategoryClick]; its context
- * menu calls [onCategorySettingsClick].
+ * menu calls [onCategoryClick] or [onCategorySettingsClick].
  */
 class CategoryListTable(
     private val onCategoryClick: (Category) -> Unit,
@@ -100,8 +101,15 @@ class CategoryListTable(
      * categories' rows a context menu. Opens a category on a double click.
      */
     private inner class CategoryListTableRow : TreeTableRow<CategoryListRow>() {
-        // Edits the category in the row. The row reuses it for whichever category it shows.
+        // Opens or edits the category in the row. The row reuses it for whichever category it shows.
         private val categoryContextMenu = ContextMenu(
+            MenuItem(strings.getString("category_menu_item_title")).apply {
+                styleClass += "default-menu-item"
+                setOnAction {
+                    (item as? CategoryListRow.CategoryRow)?.let { onCategoryClick(it.category) }
+                }
+            },
+            SeparatorMenuItem(),
             MenuItem(strings.getString("category_settings_menu_item_title")).apply {
                 setOnAction {
                     (item as? CategoryListRow.CategoryRow)?.let { onCategorySettingsClick(it.category) }
