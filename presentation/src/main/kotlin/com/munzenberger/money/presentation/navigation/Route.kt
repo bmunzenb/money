@@ -1,6 +1,7 @@
 package com.munzenberger.money.presentation.navigation
 
 import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import kotlinx.serialization.Serializable
@@ -57,4 +58,14 @@ sealed interface Route {
 
     @Serializable
     data object Schedule : Route
+
+    /** A route to the category form: [NewCategory] adds a category, and [CategorySettings] edits one. */
+    @Serializable
+    sealed interface CategoryFormRoute : Route
+
+    @Serializable
+    data object NewCategory : CategoryFormRoute
+
+    @Serializable
+    data class CategorySettings(val categoryId: CategoryId) : CategoryFormRoute
 }

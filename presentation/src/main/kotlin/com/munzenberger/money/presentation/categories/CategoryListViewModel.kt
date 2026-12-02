@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.CategoryGroup
 import com.munzenberger.money.core.category.CategoryGrouping
 import com.munzenberger.money.core.category.GetCategoryGroupsUseCase
+import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.navigation.Navigator
+import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.toLoadState
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 class CategoryListViewModel(
     repositoryController: MoneyRepositoryController,
     getCategoryGroups: GetCategoryGroupsUseCase,
+    private val navigator: Navigator,
     private val preferences: UserPreferences,
 ) : ViewModel() {
 
@@ -48,6 +52,16 @@ class CategoryListViewModel(
     }
 
     fun onAddCategoryClick() {
-        // Navigation to an add category screen will go here once that route exists.
+        navigator.navigate { add(Route.NewCategory) }
+    }
+
+    @Suppress("UnusedParameter")
+    fun onCategoryClick(category: Category) {
+        // Navigation to the category details screen will go here once that route exists, so the category isn't used
+        // yet.
+    }
+
+    fun onCategorySettingsClick(category: Category) {
+        navigator.navigate { add(Route.CategorySettings(category.id)) }
     }
 }

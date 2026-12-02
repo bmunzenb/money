@@ -11,6 +11,8 @@ import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.data.api.category.CategoryTypeId
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
+import com.munzenberger.money.presentation.navigation.Navigator
+import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.preferences.InMemoryPreferences
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.state.LoadState
@@ -50,6 +52,7 @@ class CategoryListViewModelTest {
     private val fixture = MoneyRepositoryControllerFixture()
     private val repository = mockk<MoneyRepository>()
     private val getCategoryGroups = mockk<GetCategoryGroupsUseCase>()
+    private val navigator = Navigator()
     private val preferencesNode = InMemoryPreferences()
     private val preferences = UserPreferences(preferencesNode)
 
@@ -62,7 +65,7 @@ class CategoryListViewModelTest {
 
     private suspend fun viewModel(connect: Boolean = true): CategoryListViewModel {
         if (connect) fixture.connect(repository)
-        return CategoryListViewModel(fixture.controller, getCategoryGroups, preferences)
+        return CategoryListViewModel(fixture.controller, getCategoryGroups, navigator, preferences)
     }
 
     @Test
@@ -240,5 +243,26 @@ class CategoryListViewModelTest {
                 awaitItem(),
             )
         }
+    }
+
+    @Test
+    fun `onAddCategoryClick pushes the new category route`() = runTest {
+        every { getCategoryGroups(any(), any()) } returns emptyFlow()
+        navigator.navigate { clear(); add(Route.CategoryList) }
+
+        viewModel().onAddCategoryClick()
+
+        assertEquals(listOf(Route.CategoryList, Route.NewCategory), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onCategorySettingsClick pushes the category settings route for the category`() = runTest {
+        every { getCategoryGroups(any(), any()) } returns emptyFlow()
+        navigator.navigate { clear(); add(Route.CategoryList) }
+        val category = Category(name = "Groceries", type = expense)
+
+        viewModel().onCategorySettingsClick(category)
+
+        assertEquals(listOf(Route.CategoryList, Route.CategorySettings(category.id)), navigator.backStack.value)
     }
 }
