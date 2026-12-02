@@ -254,4 +254,15 @@ class CategoryListViewModelTest {
 
         assertEquals(listOf(Route.CategoryList, Route.NewCategory), navigator.backStack.value)
     }
+
+    @Test
+    fun `onCategorySettingsClick pushes the category settings route for the category`() = runTest {
+        every { getCategoryGroups(any(), any()) } returns emptyFlow()
+        navigator.navigate { clear(); add(Route.CategoryList) }
+        val category = Category(name = "Groceries", type = expense)
+
+        viewModel().onCategorySettingsClick(category)
+
+        assertEquals(listOf(Route.CategoryList, Route.CategorySettings(category.id)), navigator.backStack.value)
+    }
 }

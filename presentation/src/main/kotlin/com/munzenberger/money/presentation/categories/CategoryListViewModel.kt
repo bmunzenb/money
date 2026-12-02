@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.CategoryGroup
 import com.munzenberger.money.core.category.CategoryGrouping
 import com.munzenberger.money.core.category.GetCategoryGroupsUseCase
+import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -52,5 +53,13 @@ class CategoryListViewModel(
 
     fun onAddCategoryClick() {
         navigator.navigate { add(Route.NewCategory) }
+    }
+
+    fun onCategoryClick(category: Category) {
+        // navigate to the category details screen
+    }
+
+    fun onCategorySettingsClick(category: Category) {
+        navigator.navigate { add(Route.CategorySettings(category.id)) }
     }
 }

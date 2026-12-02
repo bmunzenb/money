@@ -65,7 +65,10 @@ class CategoryListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING) {
     // The table's placeholder when the groups have loaded with no categories.
     private val emptyMessage = Label(strings.getString("category_list_empty_message"))
 
-    private val categoryTable = CategoryListTable().apply {
+    private val categoryTable = CategoryListTable(
+        onCategoryClick = viewModel::onCategoryClick,
+        onCategorySettingsClick = viewModel::onCategorySettingsClick,
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 
