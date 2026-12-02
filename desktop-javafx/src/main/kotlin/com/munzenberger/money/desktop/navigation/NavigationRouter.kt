@@ -30,6 +30,11 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         }
         is Route.AccountRegister -> Destination.Screen(AccountRegisterScreen(scope, route))
         Route.CategoryList -> Destination.Screen(CategoryListScreen(scope))
+        Route.NewCategory -> Destination.Dialog(placeholderScreen(route), strings.getString("new_category_title"))
+        is Route.CategorySettings -> Destination.Dialog(
+            placeholderScreen(route),
+            strings.getString("category_settings_title"),
+        )
         Route.PayeeList -> Destination.Screen(placeholderScreen(route))
         is Route.NewTransaction -> TransactionDetailsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("new_transaction_title"), screen::onCloseRequest)
