@@ -19,12 +19,14 @@ class GetCategoriesUseCaseTest {
 
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
 
-    private val utilities = Category(name = "Utilities", type = expense)
+    private val home = Category(name = "Home", type = expense)
+    private val utilities = Category(name = "Utilities", parentId = home.id, type = expense)
     private val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+    private val water = Category(name = "water", parentId = utilities.id, type = expense)
     private val groceries = Category(name = "Groceries", type = expense)
     private val orphan = Category(name = "Orphan", parentId = CategoryId(), type = expense)
 
-    private val categories = MutableStateFlow(listOf(electric, utilities, groceries))
+    private val categories = MutableStateFlow(listOf(water, electric, utilities, groceries, home))
 
     private val repository = mockk<MoneyRepository> {
         every { categories } returns this@GetCategoriesUseCaseTest.categories
@@ -33,14 +35,16 @@ class GetCategoriesUseCaseTest {
     private val getCategories = GetCategoriesUseCase()
 
     @Test
-    fun `emits the categories with their parents`() = runTest {
+    fun `emits each category with its ancestors, after its parent, sorted by name at each level`() = runTest {
         getCategories(repository).test {
             assertEquals(
                 Result.success(
                     listOf(
-                        CategoryWithParent(electric, utilities),
-                        CategoryWithParent(utilities, null),
-                        CategoryWithParent(groceries, null),
+                        CategoryPath(groceries),
+                        CategoryPath(home),
+                        CategoryPath(utilities, listOf(home)),
+                        CategoryPath(electric, listOf(home, utilities)),
+                        CategoryPath(water, listOf(home, utilities)),
                     )
                 ),
                 awaitItem(),
@@ -49,11 +53,26 @@ class GetCategoriesUseCaseTest {
     }
 
     @Test
-    fun `category whose parent isn't in the repository has no parent`() = runTest {
-        categories.value = listOf(orphan)
+    fun `category whose parent isn't in the repository is at the top level`() = runTest {
+        categories.value = listOf(orphan, groceries)
 
         getCategories(repository).test {
-            assertEquals(Result.success(listOf(CategoryWithParent(orphan, null))), awaitItem())
+            assertEquals(Result.success(listOf(CategoryPath(groceries), CategoryPath(orphan))), awaitItem())
+        }
+    }
+
+    @Test
+    fun `parent cycle is rooted at its first category by name, after the other categories`() = runTest {
+        val bId = CategoryId()
+        val a = Category(name = "A", parentId = bId, type = expense)
+        val b = Category(id = bId, name = "B", parentId = a.id, type = expense)
+        categories.value = listOf(b, a, groceries)
+
+        getCategories(repository).test {
+            assertEquals(
+                Result.success(listOf(CategoryPath(groceries), CategoryPath(a), CategoryPath(b, listOf(a)))),
+                awaitItem(),
+            )
         }
     }
 
@@ -67,16 +86,22 @@ class GetCategoriesUseCaseTest {
     }
 
     @Test
-    fun `emits new parents when categories change`() = runTest {
-        val renamed = utilities.copy(name = "Bills")
+    fun `emits new ancestors when categories change`() = runTest {
+        val renamed = home.copy(name = "House")
 
         getCategories(repository).test {
             awaitItem()
 
-            categories.value = listOf(electric, renamed)
+            categories.value = listOf(electric, utilities, renamed)
 
             assertEquals(
-                Result.success(listOf(CategoryWithParent(electric, renamed), CategoryWithParent(renamed, null))),
+                Result.success(
+                    listOf(
+                        CategoryPath(renamed),
+                        CategoryPath(utilities, listOf(renamed)),
+                        CategoryPath(electric, listOf(renamed, utilities)),
+                    )
+                ),
                 awaitItem(),
             )
         }
