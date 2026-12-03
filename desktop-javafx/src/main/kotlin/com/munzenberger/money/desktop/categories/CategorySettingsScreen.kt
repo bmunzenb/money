@@ -1,9 +1,15 @@
 package com.munzenberger.money.desktop.categories
 
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
+import com.munzenberger.money.desktop.components.AutoCompleteComboBox
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
+import com.munzenberger.money.desktop.components.errorLabel
+import com.munzenberger.money.desktop.components.setShown
 import com.munzenberger.money.desktop.components.setTextIfChanged
+import com.munzenberger.money.desktop.components.smallProgressIndicator
+import com.munzenberger.money.desktop.components.withError
+import com.munzenberger.money.desktop.components.withProgress
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
@@ -11,6 +17,7 @@ import com.munzenberger.money.presentation.categories.CategorySettingsUiState
 import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.loadedOrEmpty
 import javafx.geometry.Insets
 import javafx.scene.control.RadioButton
 import javafx.scene.control.TextField
@@ -45,6 +52,17 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private val typeRadioButtons = VBox(Spacing.CONTROL_SPACING, incomeRadioButton, expenseRadioButton)
 
+    // Holds the parent categories' names. The ViewModel matches the text to a parent category, so picking one from the
+    // list, which sets the text, selects that category, and clearing the text makes this a top-level category.
+    private val parentComboBox = AutoCompleteComboBox<String>().apply {
+        maxWidth = Double.MAX_VALUE
+        editor.textProperty().addListener { _, _, parentName -> viewModel.onParentNameChange(parentName) }
+    }
+
+    private val parentCategoriesProgress = smallProgressIndicator()
+
+    private val parentCategoriesError = errorLabel(strings.getString("parent_category_load_error_message"))
+
     private val fields = FormGrid().apply {
         addField(strings.getString("category_name_label"), nameField)
         // A radio button's text has no padding of its own, so its label takes none either.
@@ -53,6 +71,11 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
             incomeRadioButton,
             typeRadioButtons,
             labelPadding = Insets.EMPTY,
+        )
+        addField(
+            strings.getString("parent_category_label"),
+            parentComboBox,
+            parentComboBox.withProgress(parentCategoriesProgress).withError(parentCategoriesError),
         )
     }
 
@@ -82,6 +105,17 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
                 CategoryTypeConstant.Expense -> expenseRadioButton
             }
         )
+        renderParent(state)
+    }
+
+    private fun renderParent(state: CategorySettingsUiState) {
+        val parentNames = state.parentCategories.loadedOrEmpty.map { it.name }
+        if (parentComboBox.items != parentNames) {
+            parentComboBox.items.setAll(parentNames)
+        }
+        parentComboBox.editor.setTextIfChanged(state.parentName)
+        parentCategoriesProgress.setShown(state.parentCategories is LoadState.Loading)
+        parentCategoriesError.setShown(state.parentCategories is LoadState.Error)
     }
 
     private companion object {

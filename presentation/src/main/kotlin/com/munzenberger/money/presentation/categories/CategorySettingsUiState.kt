@@ -20,6 +20,10 @@ data class CategorySettingsUiState(
      * being edited, sorted by name.
      */
     val parentCategories: LoadState<List<Category>> = LoadState.Loading,
+    /** The text in the parent category field: a parent category's name, or blank for a top-level category. */
+    val parentName: String = "",
+    /** The parent category matching [parentName], or null if the name is blank or matches none. */
+    val parent: Category? = null,
 ) {
     val isEditing: Boolean
         get() = existingCategory != null

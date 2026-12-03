@@ -223,6 +223,70 @@ class CategorySettingsViewModelTest {
     }
 
     @Test
+    fun `a new category starts without a parent`() {
+        val state = viewModel(Route.NewCategory).state.value
+
+        assertEquals("", state.parentName)
+        assertNull(state.parent)
+    }
+
+    @Test
+    fun `an existing subcategory fills in its parent`() = runTest {
+        val utilities = Category(name = "Utilities", type = expense)
+        val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+        val viewModel = viewModel(Route.CategorySettings(electric.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric))))
+
+        assertEquals("Utilities", viewModel.state.value.parentName)
+        assertEquals(utilities, viewModel.state.value.parent)
+    }
+
+    @Test
+    fun `an existing top-level category has no parent`() = runTest {
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        assertEquals("", viewModel.state.value.parentName)
+        assertNull(viewModel.state.value.parent)
+    }
+
+    @Test
+    fun `onParentNameChange matches a parent category by name, ignoring case and spaces`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        viewModel.onParentNameChange(" groceries ")
+
+        assertEquals(" groceries ", viewModel.state.value.parentName)
+        assertEquals(existingCategory, viewModel.state.value.parent)
+    }
+
+    @Test
+    fun `onParentNameChange matches no parent for a blank or unknown name`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        viewModel.onParentNameChange("Groceries")
+        viewModel.onParentNameChange("Gro")
+        assertNull(viewModel.state.value.parent)
+
+        viewModel.onParentNameChange("")
+        assertNull(viewModel.state.value.parent)
+    }
+
+    @Test
+    fun `a parent name typed before the parent categories load is matched once they do`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onParentNameChange("Groceries")
+
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        assertEquals(existingCategory, viewModel.state.value.parent)
+    }
+
+    @Test
     fun `onBackClick pops the category form route from the back stack`() {
         navigator.navigate { clear(); add(Route.CategoryList); add(Route.NewCategory) }
 
