@@ -8,9 +8,12 @@ import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.loadedOrEmpty
+import com.munzenberger.money.presentation.state.toLoadState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +44,22 @@ class CategorySettingsViewModel(
     val state: StateFlow<CategorySettingsUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            repositoryController.resultFlow { it.categories }.collect { result ->
+                val parentCategories = result.map { categories ->
+                    // A category can't be its own parent, so the one being edited is left out.
+                    categories
+                        .filter { it.parentId == null && it.id != categoryId }
+                        .sortedBy { it.name.lowercase() }
+                }.toLoadState()
+                _state.update {
+                    it.copy(
+                        parentCategories = parentCategories,
+                        parent = parentCategories.loadedOrEmpty.matching(it.parentName),
+                    )
+                }
+            }
+        }
         if (categoryId != null) {
             viewModelScope.launch { loadExistingCategory(categoryId) }
         }
@@ -48,17 +67,20 @@ class CategorySettingsViewModel(
 
     /**
      * Fills in the form from the saved category. It's read only once, so a later change to the category
-     * doesn't overwrite what the user has typed.
+     * doesn't overwrite what the user has typed. The categories are needed too, to show the category's parent by
+     * name, so without them the category counts as not loaded.
      */
     private suspend fun loadExistingCategory(categoryId: CategoryId) {
         val category = repositoryController.flow { getCategory(it, categoryId) }.first().getOrNull()
+        val categories = repositoryController.resultFlow { it.categories }.first().getOrNull()
 
-        if (category == null) {
+        if (category == null || categories == null) {
             _state.update { it.copy(existingCategory = LoadState.Error) }
             return
         }
 
-        _state.update { it.filledInFrom(category) }
+        val parent = category.parentId?.let { parentId -> categories.firstOrNull { it.id == parentId } }
+        _state.update { it.filledInFrom(category, parent) }
     }
 
     fun onNameChange(name: String) {
@@ -69,13 +91,26 @@ class CategorySettingsViewModel(
         _state.update { it.copy(type = type) }
     }
 
+    fun onParentNameChange(parentName: String) {
+        _state.update {
+            it.copy(parentName = parentName, parent = it.parentCategories.loadedOrEmpty.matching(parentName))
+        }
+    }
+
     fun onBackClick() {
         navigator.back(from = route)
     }
 }
 
-private fun CategorySettingsUiState.filledInFrom(category: Category) = copy(
+private fun List<Category>.matching(categoryName: String): Category? {
+    val name = categoryName.trim()
+    return if (name.isEmpty()) null else firstOrNull { it.name.equals(name, ignoreCase = true) }
+}
+
+private fun CategorySettingsUiState.filledInFrom(category: Category, parent: Category?) = copy(
     existingCategory = LoadState.Loaded(category),
     name = category.name,
     type = category.type.value,
+    parentName = parent?.name.orEmpty(),
+    parent = parent,
 )

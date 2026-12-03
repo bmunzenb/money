@@ -15,6 +15,15 @@ data class CategorySettingsUiState(
     val name: String = "",
     /** Whether the category is for income or expenses. A new category starts as an expense. */
     val type: CategoryTypeConstant = CategoryTypeConstant.Expense,
+    /**
+     * The categories that can be this category's parent: those without a parent of their own, other than the category
+     * being edited, sorted by name.
+     */
+    val parentCategories: LoadState<List<Category>> = LoadState.Loading,
+    /** The text in the parent category field: a parent category's name, or blank for a top-level category. */
+    val parentName: String = "",
+    /** The parent category matching [parentName], or null if the name is blank or matches none. */
+    val parent: Category? = null,
 ) {
     val isEditing: Boolean
         get() = existingCategory != null
