@@ -4,6 +4,7 @@ import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.register.RegisterEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
+import com.munzenberger.money.desktop.categories.categoryPathText
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
@@ -242,8 +243,6 @@ private fun RegisterEntry.category(): String? = when (this) {
 }
 
 private fun RegisterEntry.Transaction.Entry.title(): String = when (this) {
-    is RegisterEntry.Transaction.Entry.Category -> parentCategoryName
-        ?.let { strings.getString("register_subcategory_value", it, categoryName) }
-        ?: categoryName
+    is RegisterEntry.Transaction.Entry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
     is RegisterEntry.Transaction.Entry.Transfer -> strings.getString("register_transfer_value", accountName)
 }

@@ -44,17 +44,17 @@ internal class SqlRegisterRepository(
         return combine(
             initialBalance(id).asFlow().mapToOneOrNull(context),
             transactionRows(id).asFlow().mapToList(context),
-            categoryEntryRows(id).asFlow().mapToList(context),
+            categoryEntries(id),
             transferEntryRows(id).asFlow().mapToList(context),
             transferRows(id).asFlow().mapToList(context)
-        ) { initialBalance, transactionRows, categoryEntryRows, transferEntryRows, transferRows ->
+        ) { initialBalance, transactionRows, categoryEntries, transferEntryRows, transferRows ->
             if (initialBalance == null) {
                 emptyList()
             } else {
                 buildRegister(
                     initialBalance = Money(initialBalance),
                     transactions = transactionRows,
-                    entries = categoryEntryRows + transferEntryRows,
+                    entries = categoryEntries + transferEntryRows,
                     transfers = transferRows
                 )
             }
@@ -89,31 +89,38 @@ internal class SqlRegisterRepository(
                 )
             }
 
-    private fun categoryEntryRows(accountId: Uuid): Query<EntryRow> =
+    /** The account's category entries, each with its category's ancestors, from the latest entries and categories. */
+    private fun categoryEntries(accountId: Uuid): Flow<List<EntryRow>> =
+        combine(
+            categoryEntryRows(accountId).asFlow().mapToList(context),
+            categoryParentRows().asFlow().mapToList(context),
+        ) { entryRows, categoryRows ->
+            val categoriesById = categoryRows.associateBy { it.id }
+            entryRows.map { it.toEntryRow(ancestorCategoryNames(it.categoryId, categoriesById)) }
+        }
+
+    private fun categoryEntryRows(accountId: Uuid): Query<CategoryEntryRow> =
         database.registerQueries
             .selectCategoryEntries(accountId) {
                 categoryEntryId,
                 transactionId,
                 categoryId,
                 categoryName,
-                parentCategoryId,
-                parentCategoryName,
                 amount,
                 orderInTransaction,
                 ->
-                EntryRow(
+                CategoryEntryRow(
+                    categoryEntryId = CategoryEntryId(categoryEntryId),
                     transactionId = transactionId,
+                    categoryId = categoryId,
+                    categoryName = categoryName,
+                    amount = Money(amount),
                     orderInTransaction = orderInTransaction,
-                    entry = RegisterEntry.Transaction.Entry.Category(
-                        categoryEntryId = CategoryEntryId(categoryEntryId),
-                        categoryId = CategoryId(categoryId),
-                        categoryName = categoryName,
-                        parentCategoryId = parentCategoryId?.let { CategoryId(it) },
-                        parentCategoryName = parentCategoryName,
-                        amount = Money(amount),
-                    ),
                 )
             }
+
+    private fun categoryParentRows(): Query<CategoryParentRow> =
+        database.registerQueries.selectCategoryParents { id, name, parentId -> CategoryParentRow(id, name, parentId) }
 
     private fun transferEntryRows(accountId: Uuid): Query<EntryRow> =
         database.registerQueries
@@ -240,6 +247,27 @@ internal class SqlRegisterRepository(
         }
     }
 
+    private data class CategoryEntryRow(
+        val categoryEntryId: CategoryEntryId,
+        val transactionId: Uuid,
+        val categoryId: Uuid,
+        val categoryName: String,
+        val amount: Money,
+        val orderInTransaction: Long,
+    ) {
+        fun toEntryRow(ancestorCategoryNames: List<String>) = EntryRow(
+            transactionId = transactionId,
+            orderInTransaction = orderInTransaction,
+            entry = RegisterEntry.Transaction.Entry.Category(
+                categoryEntryId = categoryEntryId,
+                categoryId = CategoryId(categoryId),
+                categoryName = categoryName,
+                ancestorCategoryNames = ancestorCategoryNames,
+                amount = amount,
+            ),
+        )
+    }
+
     private data class EntryRow(
         val transactionId: Uuid,
         val orderInTransaction: Long,
@@ -283,4 +311,23 @@ internal class SqlRegisterRepository(
             },
         )
     }
+}
+
+/** A category's name and parent, for looking up a category's ancestors. */
+private data class CategoryParentRow(val id: Uuid, val name: String, val parentId: Uuid?)
+
+/**
+ * The names of the ancestors of the category with [categoryId], from its top-level category down to its parent. The
+ * path stops below a parent that isn't in [categoriesById], or that's already on it, so a parent cycle ends instead of
+ * repeating.
+ */
+private fun ancestorCategoryNames(categoryId: Uuid, categoriesById: Map<Uuid, CategoryParentRow>): List<String> {
+    val onPath = mutableSetOf(categoryId)
+    val names = ArrayDeque<String>()
+    var parent = categoriesById[categoryId]?.parentId?.let(categoriesById::get)
+    while (parent != null && onPath.add(parent.id)) {
+        names.addFirst(parent.name)
+        parent = parent.parentId?.let(categoriesById::get)
+    }
+    return names
 }

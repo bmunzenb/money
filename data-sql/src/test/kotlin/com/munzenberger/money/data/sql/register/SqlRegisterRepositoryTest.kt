@@ -199,8 +199,7 @@ class SqlRegisterRepositoryTest {
                     categoryEntryId = entry.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
-                    parentCategoryId = null,
-                    parentCategoryName = null,
+                    ancestorCategoryNames = emptyList(),
                     amount = Money(-2500),
                 ),
             ),
@@ -222,24 +221,62 @@ class SqlRegisterRepositoryTest {
     }
 
     @Test
-    fun `category entry includes the id and name of its immediate parent category`() = runTest {
+    fun `category entry includes the names of its category's ancestors, from the top level down`() = runTest {
         val fixture = createFixture()
         val account = fixture.createAccount()
         val auto = fixture.createCategory("Auto")
         val fuel = fixture.createCategory("Fuel", parent = auto)
         val premium = fixture.createCategory("Premium", parent = fuel)
         val transaction = fixture.createTransaction(account)
-        fixture.addCategoryEntry(transaction, fuel, amount = -100, orderInTransaction = 0)
-        fixture.addCategoryEntry(transaction, premium, amount = -200, orderInTransaction = 1)
+        fixture.addCategoryEntry(transaction, auto, amount = -100, orderInTransaction = 0)
+        fixture.addCategoryEntry(transaction, fuel, amount = -200, orderInTransaction = 1)
+        fixture.addCategoryEntry(transaction, premium, amount = -300, orderInTransaction = 2)
 
         val entries = (fixture.register(account).single() as RegisterEntry.Transaction).entries
             .map { it as RegisterEntry.Transaction.Entry.Category }
         assertEquals(
             listOf(
-                Triple("Fuel", auto.id, "Auto"),
-                Triple("Premium", fuel.id, "Fuel"),
+                "Auto" to emptyList(),
+                "Fuel" to listOf("Auto"),
+                "Premium" to listOf("Auto", "Fuel"),
             ),
-            entries.map { Triple(it.categoryName, it.parentCategoryId, it.parentCategoryName) },
+            entries.map { it.categoryName to it.ancestorCategoryNames },
+        )
+    }
+
+    @Test
+    fun `category entry's ancestors stop before repeating a parent cycle`() = runTest {
+        val fixture = createFixture()
+        val account = fixture.createAccount()
+        val a = fixture.createCategory("A")
+        val b = fixture.createCategory("B", parent = a)
+        val c = fixture.createCategory("C", parent = b)
+        fixture.categories.update(a.copy(parentId = c.id))
+        val transaction = fixture.createTransaction(account)
+        fixture.addCategoryEntry(transaction, c, amount = -100)
+
+        val entry = (fixture.register(account).single() as RegisterEntry.Transaction).entries.single()
+        assertEquals(listOf("A", "B"), (entry as RegisterEntry.Transaction.Entry.Category).ancestorCategoryNames)
+    }
+
+    @Test
+    fun `register reflects a renamed ancestor category`() = runTest {
+        val fixture = createFixture()
+        val account = fixture.createAccount()
+        val home = fixture.createCategory("Home")
+        val utilities = fixture.createCategory("Utilities", parent = home)
+        val electric = fixture.createCategory("Electric", parent = utilities)
+        val transaction = fixture.createTransaction(account)
+        fixture.addCategoryEntry(transaction, electric, amount = -100)
+        val flow = fixture.repository.registerEntriesForAccount(account.id)
+        flow.first()
+
+        fixture.categories.update(home.copy(name = "House"))
+
+        val entry = (flow.first().single() as RegisterEntry.Transaction).entries.single()
+        assertEquals(
+            listOf("House", "Utilities"),
+            (entry as RegisterEntry.Transaction.Entry.Category).ancestorCategoryNames,
         )
     }
 
@@ -262,8 +299,7 @@ class SqlRegisterRepositoryTest {
                     categoryEntryId = first.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
-                    parentCategoryId = null,
-                    parentCategoryName = null,
+                    ancestorCategoryNames = emptyList(),
                     amount = Money(-200),
                 ),
                 RegisterEntry.Transaction.Entry.Transfer(
@@ -276,8 +312,7 @@ class SqlRegisterRepositoryTest {
                     categoryEntryId = second.id,
                     categoryId = dining.id,
                     categoryName = "Dining",
-                    parentCategoryId = null,
-                    parentCategoryName = null,
+                    ancestorCategoryNames = emptyList(),
                     amount = Money(-300),
                 ),
             ),

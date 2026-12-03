@@ -23,15 +23,16 @@ SELECT
     CategoryEntry.transaction_id AS transaction_id,
     CategoryEntry.category_id AS category_id,
     Category.name AS category_name,
-    ParentCategory.id AS parent_category_id,
-    ParentCategory.name AS parent_category_name,
     CategoryEntry.amount AS amount,
     CategoryEntry.order_in_transaction AS order_in_transaction
 FROM CategoryEntry
 JOIN "Transaction" AS t ON CategoryEntry.transaction_id = t.id
 JOIN Category ON CategoryEntry.category_id = Category.id
-LEFT JOIN Category AS ParentCategory ON Category.parent_id = ParentCategory.id
 WHERE t.account_id = ?;
+
+-- Every category's name and parent, to look up the ancestors of the categories entries are in.
+selectCategoryParents:
+SELECT id, name, parent_id FROM Category;
 
 selectTransferEntries:
 SELECT

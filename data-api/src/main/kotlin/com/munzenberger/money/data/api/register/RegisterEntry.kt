@@ -41,8 +41,8 @@ sealed class RegisterEntry {
                 val categoryEntryId: CategoryEntryId,
                 val categoryId: CategoryId,
                 val categoryName: String,
-                val parentCategoryId: CategoryId?,
-                val parentCategoryName: String?,
+                /** The names of the category's ancestors, from its top-level category down to its parent. */
+                val ancestorCategoryNames: List<String>,
                 override val amount: Money,
             ) : Entry()
 

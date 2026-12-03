@@ -225,8 +225,7 @@ class AccountRegisterViewModelTest {
             categoryEntryId = CategoryEntryId(),
             categoryId = CategoryId(),
             categoryName = "Dining",
-            parentCategoryId = null,
-            parentCategoryName = null,
+            ancestorCategoryNames = emptyList(),
             amount = Money(-2500),
         )
         val purchase = entry.copy(entries = listOf(categoryEntry))
