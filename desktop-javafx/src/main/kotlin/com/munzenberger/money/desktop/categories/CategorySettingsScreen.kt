@@ -13,6 +13,7 @@ import com.munzenberger.money.desktop.components.withProgress
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
+import com.munzenberger.money.presentation.categories.CategoryPathFormatter
 import com.munzenberger.money.presentation.categories.CategorySettingsUiState
 import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
 import com.munzenberger.money.presentation.navigation.Route
@@ -24,11 +25,17 @@ import javafx.scene.control.TextField
 import javafx.scene.control.ToggleGroup
 import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /** Adds a new category at [Route.NewCategory], or edits an existing one at [Route.CategorySettings]. */
-class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute) : VBox(Spacing.CONTROL_SPACING) {
+class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute) :
+    VBox(Spacing.CONTROL_SPACING),
+    KoinComponent {
     private val viewModel: CategorySettingsViewModel = scope.viewModel { parametersOf(route) }
+
+    private val categoryPathFormatter: CategoryPathFormatter by inject()
 
     private val nameField = TextField().apply {
         promptText = strings.getString("required_prompt")
@@ -52,7 +59,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private val typeRadioButtons = VBox(Spacing.CONTROL_SPACING, incomeRadioButton, expenseRadioButton)
 
-    // Holds the parent categories' names. The ViewModel matches the text to a parent category, so picking one from the
+    // Holds the parent categories' paths. The ViewModel matches the text to a parent category, so picking one from the
     // list, which sets the text, selects that category, and clearing the text makes this a top-level category.
     private val parentComboBox = AutoCompleteComboBox<String>().apply {
         maxWidth = Double.MAX_VALUE
@@ -109,7 +116,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
     }
 
     private fun renderParent(state: CategorySettingsUiState) {
-        val parentNames = state.parentCategories.loadedOrEmpty.map { it.name }
+        val parentNames = state.parentCategories.loadedOrEmpty.map(categoryPathFormatter::format)
         if (parentComboBox.items != parentNames) {
             parentComboBox.items.setAll(parentNames)
         }

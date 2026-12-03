@@ -1,5 +1,6 @@
 package com.munzenberger.money.presentation.categories
 
+import com.munzenberger.money.core.category.CategoryPath
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.state.LoadState
@@ -16,14 +17,14 @@ data class CategorySettingsUiState(
     /** Whether the category is for income or expenses. A new category starts as an expense. */
     val type: CategoryTypeConstant = CategoryTypeConstant.Expense,
     /**
-     * The categories that can be this category's parent: those without a parent of their own, other than the category
-     * being edited, sorted by name.
+     * The categories that can be this category's parent: all but the category being edited and its subcategories, in
+     * the order [com.munzenberger.money.core.category.GetCategoriesUseCase] reads them.
      */
-    val parentCategories: LoadState<List<Category>> = LoadState.Loading,
-    /** The text in the parent category field: a parent category's name, or blank for a top-level category. */
+    val parentCategories: LoadState<List<CategoryPath>> = LoadState.Loading,
+    /** The text in the parent category field: a parent category's path, or blank for a top-level category. */
     val parentName: String = "",
-    /** The parent category matching [parentName], or null if the name is blank or matches none. */
-    val parent: Category? = null,
+    /** The parent category whose path is shown as [parentName], or null if the text is blank or matches none. */
+    val parent: CategoryPath? = null,
 ) {
     val isEditing: Boolean
         get() = existingCategory != null
