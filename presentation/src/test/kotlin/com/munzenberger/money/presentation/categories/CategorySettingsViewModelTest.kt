@@ -114,6 +114,7 @@ class CategorySettingsViewModelTest {
         assertTrue(state.isFormReady)
         assertEquals("Groceries", state.name)
         assertEquals(CategoryTypeConstant.Expense, state.type)
+        assertEquals("Weekly shopping.", state.memo)
     }
 
     @Test
@@ -169,6 +170,30 @@ class CategorySettingsViewModelTest {
         viewModel.onNameChange("Groceries")
 
         assertEquals("Groceries", viewModel.state.value.name)
+    }
+
+    @Test
+    fun `the comments start blank`() {
+        assertEquals("", viewModel().state.value.memo)
+    }
+
+    @Test
+    fun `onMemoChange updates the comments, keeping line breaks`() {
+        val viewModel = viewModel()
+
+        viewModel.onMemoChange("Weekly shopping.\nIncludes household goods.")
+
+        assertEquals("Weekly shopping.\nIncludes household goods.", viewModel.state.value.memo)
+    }
+
+    @Test
+    fun `an existing category without a memo fills in blank comments`() = runTest {
+        val category = Category(name = "Rent", type = expense)
+        val viewModel = viewModel(Route.CategorySettings(category.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(category))))
+
+        assertEquals("", viewModel.state.value.memo)
     }
 
     @Test

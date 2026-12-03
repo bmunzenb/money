@@ -25,6 +25,8 @@ data class CategorySettingsUiState(
     val parentName: String = "",
     /** The parent category whose path is shown as [parentName], or null if the text is blank or matches none. */
     val parent: CategoryPath? = null,
+    /** The text in the category's comments field, which may span several lines. */
+    val memo: String = "",
 ) {
     val isEditing: Boolean
         get() = existingCategory != null
