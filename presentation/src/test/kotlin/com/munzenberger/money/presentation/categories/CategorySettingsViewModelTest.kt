@@ -19,6 +19,7 @@ import io.mockk.slot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -65,9 +66,14 @@ class CategorySettingsViewModelTest {
 
     private val existingCategory = Category(name = "Groceries", type = expense, memo = "Weekly shopping.")
 
-    private fun repository(categories: Flow<List<Category>> = flowOf(emptyList())) =
+    private fun repository(
+        categories: Flow<List<Category>> = flowOf(emptyList()),
+        // Out of their constants' order, to show the form sorts them.
+        categoryTypes: Flow<List<CategoryType>> = flowOf(listOf(expense, income)),
+    ) =
         mockk<MoneyRepository>(relaxUnitFun = true) {
             every { this@mockk.categories } returns categories
+            every { this@mockk.categoryTypes } returns categoryTypes
             val categoryId = slot<CategoryId>()
             every { categoryById(capture(categoryId)) } answers {
                 val id = categoryId.captured
@@ -113,7 +119,7 @@ class CategorySettingsViewModelTest {
         assertEquals(LoadState.Loaded(existingCategory), state.existingCategory)
         assertTrue(state.isFormReady)
         assertEquals("Groceries", state.name)
-        assertEquals(CategoryTypeConstant.Expense, state.type)
+        assertEquals(expense, state.type)
         assertEquals("Weekly shopping.", state.memo)
     }
 
@@ -124,7 +130,19 @@ class CategorySettingsViewModelTest {
 
         fixture.connect(repository(categories = flowOf(listOf(salary))))
 
-        assertEquals(CategoryTypeConstant.Income, viewModel.state.value.type)
+        assertEquals(income, viewModel.state.value.type)
+    }
+
+    @Test
+    fun `an existing income category keeps its type when the category types load after it`() = runTest {
+        val salary = Category(name = "Salary", type = income)
+        val categoryTypes = MutableSharedFlow<List<CategoryType>>()
+        val viewModel = viewModel(Route.CategorySettings(salary.id))
+        fixture.connect(repository(categories = flowOf(listOf(salary)), categoryTypes = categoryTypes))
+
+        categoryTypes.emit(listOf(income, expense))
+
+        assertEquals(income, viewModel.state.value.type)
     }
 
     @Test
@@ -197,17 +215,58 @@ class CategorySettingsViewModelTest {
     }
 
     @Test
-    fun `a new category's type starts as expense`() {
-        assertEquals(CategoryTypeConstant.Expense, viewModel(Route.NewCategory).state.value.type)
+    fun `the category types are loading until a repository is connected`() {
+        val state = viewModel().state.value
+
+        assertEquals(LoadState.Loading, state.categoryTypes)
+        assertNull(state.type)
+    }
+
+    @Test
+    fun `the category types are loaded in the order of their constants`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository())
+
+        assertEquals(LoadState.Loaded(listOf(income, expense)), viewModel.state.value.categoryTypes)
+    }
+
+    @Test
+    fun `the category types are an error when they can't be loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(categoryTypes = flow { error("query failed") }))
+
+        assertEquals(LoadState.Error, viewModel.state.value.categoryTypes)
+        assertNull(viewModel.state.value.type)
+    }
+
+    @Test
+    fun `a new category's type starts as expense once the category types load`() = runTest {
+        val viewModel = viewModel(Route.NewCategory)
+
+        fixture.connect(repository())
+
+        assertEquals(expense, viewModel.state.value.type)
     }
 
     @Test
     fun `onTypeChange updates the type`() {
         val viewModel = viewModel()
 
-        viewModel.onTypeChange(CategoryTypeConstant.Income)
+        viewModel.onTypeChange(income)
 
-        assertEquals(CategoryTypeConstant.Income, viewModel.state.value.type)
+        assertEquals(income, viewModel.state.value.type)
+    }
+
+    @Test
+    fun `a type chosen before the category types load is kept`() = runTest {
+        val viewModel = viewModel()
+        viewModel.onTypeChange(income)
+
+        fixture.connect(repository())
+
+        assertEquals(income, viewModel.state.value.type)
     }
 
     @Test

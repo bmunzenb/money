@@ -7,9 +7,11 @@ import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.category.GetCategoryUseCase
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
@@ -56,6 +58,23 @@ class CategorySettingsViewModel(
 
     init {
         viewModelScope.launch {
+            repositoryController.resultFlow { it.categoryTypes }.collect { result ->
+                val categoryTypes = result.map { types -> types.sortedBy { it.value.ordinal } }.toLoadState()
+                _state.update {
+                    it.copy(
+                        categoryTypes = categoryTypes,
+                        // A new category starts as an expense; an existing one takes its own type when it loads.
+                        type = when {
+                            it.type != null || it.isEditing -> it.type
+                            else -> categoryTypes.loadedOrEmpty.firstOrNull { type ->
+                                type.value == CategoryTypeConstant.Expense
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             categories.collect { result ->
                 val parentCategories = result.map { categories ->
                     // A category can't be its own parent or under one of its subcategories, so the one being edited
@@ -99,7 +118,7 @@ class CategorySettingsViewModel(
         _state.update { it.copy(name = name) }
     }
 
-    fun onTypeChange(type: CategoryTypeConstant) {
+    fun onTypeChange(type: CategoryType) {
         _state.update { it.copy(type = type) }
     }
 
@@ -127,7 +146,7 @@ class CategorySettingsViewModel(
     private fun CategorySettingsUiState.filledInFrom(category: Category, parent: CategoryPath?) = copy(
         existingCategory = LoadState.Loaded(category),
         name = category.name,
-        type = category.type.value,
+        type = category.type,
         parentName = parent?.let(categoryPathFormatter::format).orEmpty(),
         parent = parent,
         memo = category.memo.orEmpty(),

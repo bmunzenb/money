@@ -1,6 +1,6 @@
 package com.munzenberger.money.desktop.categories
 
-import com.munzenberger.money.data.api.category.CategoryTypeConstant
+import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.desktop.components.AutoCompleteComboBox
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
@@ -43,22 +43,20 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         textProperty().addListener { _, _, name -> viewModel.onNameChange(name) }
     }
 
-    private val incomeRadioButton = RadioButton(CategoryTypeConstant.Income.label).apply {
-        userData = CategoryTypeConstant.Income
-    }
-    private val expenseRadioButton = RadioButton(CategoryTypeConstant.Expense.label).apply {
-        userData = CategoryTypeConstant.Expense
-    }
-
-    // Selecting the type the state already has, as render does, leaves the ViewModel's type unchanged.
+    // Selecting the type the state already has, as render does, leaves the ViewModel's type unchanged. Replacing the
+    // radio buttons clears the selection, which the ViewModel ignores.
     private val typeToggleGroup = ToggleGroup().apply {
-        toggles.setAll(incomeRadioButton, expenseRadioButton)
         selectedToggleProperty().addListener { _, _, toggle ->
-            (toggle?.userData as? CategoryTypeConstant)?.let(viewModel::onTypeChange)
+            (toggle?.userData as? CategoryType)?.let(viewModel::onTypeChange)
         }
     }
 
-    private val typeRadioButtons = VBox(Spacing.CONTROL_SPACING, incomeRadioButton, expenseRadioButton)
+    // Holds a radio button for each category type, built by render once the types load.
+    private val typeRadioButtons = VBox(Spacing.CONTROL_SPACING)
+
+    private val categoryTypesProgress = smallProgressIndicator()
+
+    private val categoryTypesError = errorLabel(strings.getString("category_type_load_error_message"))
 
     // Holds the parent categories' paths. The ViewModel matches the text to a parent category, so picking one from the
     // list, which sets the text, selects that category, and clearing the text makes this a top-level category.
@@ -82,8 +80,8 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         // A radio button's text has no padding of its own, so its label takes none either.
         addField(
             strings.getString("category_type_label"),
-            incomeRadioButton,
             typeRadioButtons,
+            typeRadioButtons.withProgress(categoryTypesProgress).withError(categoryTypesError),
             labelPadding = Insets.EMPTY,
         )
         addField(
@@ -114,14 +112,26 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         content.setLoadState(state.existingCategory ?: LoadState.Loaded(Unit))
 
         nameField.setTextIfChanged(state.name)
-        typeToggleGroup.selectToggle(
-            when (state.type) {
-                CategoryTypeConstant.Income -> incomeRadioButton
-                CategoryTypeConstant.Expense -> expenseRadioButton
-            }
-        )
+        renderType(state)
         renderParent(state)
         commentsArea.setTextIfChanged(state.memo)
+    }
+
+    private fun renderType(state: CategorySettingsUiState) {
+        val categoryTypes = state.categoryTypes.loadedOrEmpty
+        if (typeToggleGroup.toggles.map { it.userData } != categoryTypes) {
+            val radioButtons = categoryTypes.map { type ->
+                RadioButton(type.value.label).apply {
+                    userData = type
+                    toggleGroup = typeToggleGroup
+                }
+            }
+            typeToggleGroup.toggles.setAll(radioButtons)
+            typeRadioButtons.children.setAll(radioButtons)
+        }
+        typeToggleGroup.selectToggle(typeToggleGroup.toggles.firstOrNull { it.userData == state.type })
+        categoryTypesProgress.setShown(state.categoryTypes is LoadState.Loading)
+        categoryTypesError.setShown(state.categoryTypes is LoadState.Error)
     }
 
     private fun renderParent(state: CategorySettingsUiState) {
