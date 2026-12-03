@@ -46,6 +46,7 @@ class CategorySettingsViewModelTest {
     private fun viewModel(route: Route.CategoryFormRoute = Route.NewCategory) =
         CategorySettingsViewModel(route, fixture.controller, navigator, getCategory)
 
+    private val income = CategoryType(id = CategoryTypeId(1), value = CategoryTypeConstant.Income)
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
 
     private val existingCategory = Category(name = "Groceries", type = expense, memo = "Weekly shopping.")
@@ -97,6 +98,17 @@ class CategorySettingsViewModelTest {
         assertEquals(LoadState.Loaded(existingCategory), state.existingCategory)
         assertTrue(state.isFormReady)
         assertEquals("Groceries", state.name)
+        assertEquals(CategoryTypeConstant.Expense, state.type)
+    }
+
+    @Test
+    fun `an existing income category fills in its type`() = runTest {
+        val salary = Category(name = "Salary", type = income)
+        val viewModel = viewModel(Route.CategorySettings(salary.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(salary))))
+
+        assertEquals(CategoryTypeConstant.Income, viewModel.state.value.type)
     }
 
     @Test
@@ -142,6 +154,20 @@ class CategorySettingsViewModelTest {
         viewModel.onNameChange("Groceries")
 
         assertEquals("Groceries", viewModel.state.value.name)
+    }
+
+    @Test
+    fun `a new category's type starts as expense`() {
+        assertEquals(CategoryTypeConstant.Expense, viewModel(Route.NewCategory).state.value.type)
+    }
+
+    @Test
+    fun `onTypeChange updates the type`() {
+        val viewModel = viewModel()
+
+        viewModel.onTypeChange(CategoryTypeConstant.Income)
+
+        assertEquals(CategoryTypeConstant.Income, viewModel.state.value.type)
     }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.GetCategoryUseCase
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -64,6 +65,10 @@ class CategorySettingsViewModel(
         _state.update { it.copy(name = name) }
     }
 
+    fun onTypeChange(type: CategoryTypeConstant) {
+        _state.update { it.copy(type = type) }
+    }
+
     fun onBackClick() {
         navigator.back(from = route)
     }
@@ -72,4 +77,5 @@ class CategorySettingsViewModel(
 private fun CategorySettingsUiState.filledInFrom(category: Category) = copy(
     existingCategory = LoadState.Loaded(category),
     name = category.name,
+    type = category.type.value,
 )

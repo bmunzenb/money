@@ -1,5 +1,6 @@
 package com.munzenberger.money.desktop.categories
 
+import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
 import com.munzenberger.money.desktop.components.setTextIfChanged
@@ -11,7 +12,9 @@ import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
 import javafx.geometry.Insets
+import javafx.scene.control.RadioButton
 import javafx.scene.control.TextField
+import javafx.scene.control.ToggleGroup
 import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
@@ -25,8 +28,32 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         textProperty().addListener { _, _, name -> viewModel.onNameChange(name) }
     }
 
+    private val incomeRadioButton = RadioButton(CategoryTypeConstant.Income.label).apply {
+        userData = CategoryTypeConstant.Income
+    }
+    private val expenseRadioButton = RadioButton(CategoryTypeConstant.Expense.label).apply {
+        userData = CategoryTypeConstant.Expense
+    }
+
+    // Selecting the type the state already has, as render does, leaves the ViewModel's type unchanged.
+    private val typeToggleGroup = ToggleGroup().apply {
+        toggles.setAll(incomeRadioButton, expenseRadioButton)
+        selectedToggleProperty().addListener { _, _, toggle ->
+            (toggle?.userData as? CategoryTypeConstant)?.let(viewModel::onTypeChange)
+        }
+    }
+
+    private val typeRadioButtons = VBox(Spacing.CONTROL_SPACING, incomeRadioButton, expenseRadioButton)
+
     private val fields = FormGrid().apply {
         addField(strings.getString("category_name_label"), nameField)
+        // A radio button's text has no padding of its own, so its label takes none either.
+        addField(
+            strings.getString("category_type_label"),
+            incomeRadioButton,
+            typeRadioButtons,
+            labelPadding = Insets.EMPTY,
+        )
     }
 
     // Shows the form once the category being edited loads.
@@ -49,6 +76,12 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         content.setLoadState(state.existingCategory ?: LoadState.Loaded(Unit))
 
         nameField.setTextIfChanged(state.name)
+        typeToggleGroup.selectToggle(
+            when (state.type) {
+                CategoryTypeConstant.Income -> incomeRadioButton
+                CategoryTypeConstant.Expense -> expenseRadioButton
+            }
+        )
     }
 
     private companion object {
