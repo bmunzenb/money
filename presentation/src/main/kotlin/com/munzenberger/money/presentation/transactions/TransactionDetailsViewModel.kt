@@ -2,7 +2,7 @@ package com.munzenberger.money.presentation.transactions
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.munzenberger.money.core.category.CategoryWithParent
+import com.munzenberger.money.core.category.CategoryPath
 import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
@@ -175,26 +175,19 @@ class TransactionDetailsViewModel(
     }
 
     /**
-     * The categories, each after its parent, followed by the accounts to transfer to or from, each sorted by name. If
-     * either couldn't be read, none are shown.
+     * The categories in the order [GetCategoriesUseCase] reads them, each after its parent, followed by the accounts to
+     * transfer to or from, sorted by name. If either couldn't be read, none are shown.
      */
     private fun transactionCategories(
-        categories: Result<List<CategoryWithParent>>,
+        categories: Result<List<CategoryPath>>,
         accounts: Result<List<Account>>,
     ): LoadState<List<TransactionCategory>> {
         val categories = categories.getOrNull()
         val accounts = accounts.getOrNull()
         if (categories == null || accounts == null) return LoadState.Error
 
-        val sortedCategories = categories.sortedWith(
-            compareBy(
-                { (it.parent ?: it.category).name.lowercase() },
-                { it.parent != null },
-                { it.category.name.lowercase() },
-            )
-        )
         return LoadState.Loaded(
-            sortedCategories.map { TransactionCategory.Category(it) } +
+            categories.map { TransactionCategory.Category(it) } +
                 accounts.sortedBy { it.name.lowercase() }.map { TransactionCategory.Transfer(it) }
         )
     }
@@ -515,7 +508,7 @@ private fun TransactionDetailsUiState.toTransactionInput(entries: List<Transacti
 
 private fun TransactionEntryInput.toEntryInput() = TransactionInput.Entry(
     target = when (val category = category) {
-        is TransactionCategory.Category -> TransactionEntryTarget.Category(category.category.category.id)
+        is TransactionCategory.Category -> TransactionEntryTarget.Category(category.path.category.id)
         is TransactionCategory.Transfer -> TransactionEntryTarget.Transfer(category.account.id)
         null -> null
     },
@@ -548,7 +541,7 @@ private fun List<Payee>.matching(payeeName: String): Payee? {
  */
 private fun TransactionEntry.toInput(
     type: TransactionType,
-    categories: List<CategoryWithParent>,
+    categories: List<CategoryPath>,
     accounts: List<Account>,
     categoryFormatter: TransactionCategoryFormatter,
 ): TransactionEntryInput {

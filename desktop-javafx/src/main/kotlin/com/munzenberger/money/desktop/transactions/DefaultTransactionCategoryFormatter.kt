@@ -5,15 +5,13 @@ import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.transactions.TransactionCategory
 import com.munzenberger.money.presentation.transactions.TransactionCategoryFormatter
 
-/** Formats a category or transfer the same way the account register shows an entry's. */
+/** Formats a category as its full path from its top-level category, or a transfer as the account register does. */
 class DefaultTransactionCategoryFormatter : TransactionCategoryFormatter {
     override fun format(category: TransactionCategory): String = when (category) {
-        is TransactionCategory.Category -> {
-            val name = category.category.category.name
-            category.category.parent
-                ?.let { strings.getString("register_subcategory_value", it.name, name) }
-                ?: name
-        }
+        // The full path from the top-level category, so each category's text is distinct at any depth.
+        is TransactionCategory.Category -> (category.path.ancestors + category.path.category)
+            .map { it.name }
+            .reduce { path, name -> strings.getString("register_subcategory_value", path, name) }
         is TransactionCategory.Transfer -> strings.getString("register_transfer_value", category.account.name)
     }
 }

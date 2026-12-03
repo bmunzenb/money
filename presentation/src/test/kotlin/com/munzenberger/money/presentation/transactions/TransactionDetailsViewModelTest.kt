@@ -1,6 +1,6 @@
 package com.munzenberger.money.presentation.transactions
 
-import com.munzenberger.money.core.category.CategoryWithParent
+import com.munzenberger.money.core.category.CategoryPath
 import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.transaction.CreateTransactionUseCase
 import com.munzenberger.money.core.transaction.GetTransactionUseCase
@@ -82,10 +82,11 @@ class TransactionDetailsViewModelTest {
     private val updateTransaction = mockk<UpdateTransactionUseCase>()
     private val getCategories = GetCategoriesUseCase()
 
-    // Formats a category by its name, or a transfer by its account's.
+    // Formats a category by the names on its path, separated by " : ", or a transfer by its account's name.
     private val categoryFormatter = TransactionCategoryFormatter { category ->
         when (category) {
-            is TransactionCategory.Category -> category.category.category.name
+            is TransactionCategory.Category ->
+                (category.path.ancestors + category.path.category).joinToString(" : ") { it.name }
             is TransactionCategory.Transfer -> category.account.name
         }
     }
@@ -122,6 +123,7 @@ class TransactionDetailsViewModelTest {
     private val utilities = Category(name = "utilities", type = expense)
     private val water = Category(name = "Water", parentId = utilities.id, type = expense)
     private val electric = Category(name = "electric", parentId = utilities.id, type = expense)
+    private val meter = Category(name = "Meter", parentId = electric.id, type = expense)
     private val food = Category(name = "Food", type = expense)
 
     private val grocer = Payee(name = "grocer")
@@ -287,7 +289,7 @@ class TransactionDetailsViewModelTest {
                 TransactionEntryInput(
                     key = entries[1].key,
                     categoryText = food.name,
-                    category = TransactionCategory.Category(CategoryWithParent(food, parent = null)),
+                    category = TransactionCategory.Category(CategoryPath(food)),
                     amountText = Money(40).toString(asCurrency = false),
                     memo = "Lunch",
                 ),
@@ -312,6 +314,22 @@ class TransactionDetailsViewModelTest {
             listOf(Money(40), Money(-10)).map { it.toString(asCurrency = false) },
             viewModel.state.value.entries.loadedOrNull!!.map { it.amountText },
         )
+    }
+
+    @Test
+    fun `an existing transaction's entry in a nested category has its full path as its category text`() = runTest {
+        val viewModel = viewModel(Route.TransactionDetails(existingTransaction.id))
+
+        fixture.connect(
+            repository(
+                categoryEntries = flowOf(listOf(groceries.copy(categoryId = meter.id))),
+                categories = flowOf(listOf(utilities, electric, meter)),
+            )
+        )
+
+        val entry = viewModel.state.value.entries.loadedOrNull!!.single()
+        assertEquals("utilities : electric : Meter", entry.categoryText)
+        assertEquals(TransactionCategory.Category(CategoryPath(meter, listOf(utilities, electric))), entry.category)
     }
 
     @Test
@@ -393,15 +411,16 @@ class TransactionDetailsViewModelTest {
         fixture.connect(
             repository(
                 accounts = flowOf(listOf(everyday, bills)),
-                categories = flowOf(listOf(water, utilities, food, electric)),
+                categories = flowOf(listOf(water, meter, utilities, food, electric)),
             )
         )
 
         val expected = listOf(
-            TransactionCategory.Category(CategoryWithParent(food, parent = null)),
-            TransactionCategory.Category(CategoryWithParent(utilities, parent = null)),
-            TransactionCategory.Category(CategoryWithParent(electric, parent = utilities)),
-            TransactionCategory.Category(CategoryWithParent(water, parent = utilities)),
+            TransactionCategory.Category(CategoryPath(food)),
+            TransactionCategory.Category(CategoryPath(utilities)),
+            TransactionCategory.Category(CategoryPath(electric, listOf(utilities))),
+            TransactionCategory.Category(CategoryPath(meter, listOf(utilities, electric))),
+            TransactionCategory.Category(CategoryPath(water, listOf(utilities))),
             TransactionCategory.Transfer(bills),
             TransactionCategory.Transfer(everyday),
         )
@@ -417,7 +436,7 @@ class TransactionDetailsViewModelTest {
         accounts.value = listOf(everyday, bills)
 
         val expected = listOf(
-            TransactionCategory.Category(CategoryWithParent(food, parent = null)),
+            TransactionCategory.Category(CategoryPath(food)),
             TransactionCategory.Transfer(bills),
             TransactionCategory.Transfer(everyday),
         )
@@ -433,8 +452,8 @@ class TransactionDetailsViewModelTest {
         categories.value = listOf(food, utilities)
 
         val expected = listOf(
-            TransactionCategory.Category(CategoryWithParent(food, parent = null)),
-            TransactionCategory.Category(CategoryWithParent(utilities, parent = null)),
+            TransactionCategory.Category(CategoryPath(food)),
+            TransactionCategory.Category(CategoryPath(utilities)),
             TransactionCategory.Transfer(bills),
         )
         assertEquals(LoadState.Loaded(expected), viewModel.state.value.categories)
@@ -923,9 +942,34 @@ class TransactionDetailsViewModelTest {
         viewModel.onEntryCategoryChange(key, " FOOD ")
 
         assertEquals(
-            TransactionCategory.Category(CategoryWithParent(food, parent = null)),
+            TransactionCategory.Category(CategoryPath(food)),
             viewModel.state.value.entries.loadedOrNull!!.single().category,
         )
+    }
+
+    @Test
+    fun `onEntryCategoryChange selects a nested category by its full path`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric, meter))))
+        val key = viewModel.state.value.entries.loadedOrNull!!.single().key
+
+        viewModel.onEntryCategoryChange(key, " UTILITIES : electric : meter ")
+
+        assertEquals(
+            TransactionCategory.Category(CategoryPath(meter, listOf(utilities, electric))),
+            viewModel.state.value.entries.loadedOrNull!!.single().category,
+        )
+    }
+
+    @Test
+    fun `onEntryCategoryChange selects no category for a nested category's name alone`() = runTest {
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric, meter))))
+        val key = viewModel.state.value.entries.loadedOrNull!!.single().key
+
+        viewModel.onEntryCategoryChange(key, "Meter")
+
+        assertNull(viewModel.state.value.entries.loadedOrNull!!.single().category)
     }
 
     @Test
