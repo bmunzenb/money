@@ -26,6 +26,20 @@ class CategorySettingsViewModelTest {
     }
 
     @Test
+    fun `the name starts blank`() {
+        assertEquals("", viewModel().state.value.name)
+    }
+
+    @Test
+    fun `onNameChange updates the name`() {
+        val viewModel = viewModel()
+
+        viewModel.onNameChange("Groceries")
+
+        assertEquals("Groceries", viewModel.state.value.name)
+    }
+
+    @Test
     fun `onBackClick pops the category form route from the back stack`() {
         navigator.navigate { clear(); add(Route.CategoryList); add(Route.NewCategory) }
 
