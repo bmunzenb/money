@@ -11,12 +11,15 @@ import com.munzenberger.money.data.sql.createTestDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -176,5 +179,38 @@ class SqlCategoryRepositoryTest {
         repository.add(category)
         repository.remove(category)
         assertTrue(repository.categories.first().isEmpty())
+    }
+
+    @Test
+    fun `categoryById emits null when no category has the id`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        repository.add(Category(name = "Other", type = expense))
+        assertNull(repository.categoryById(CategoryId()).first())
+    }
+
+    @Test
+    fun `categoryById emits the category with the id`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        val parent = Category(name = "Food", type = expense)
+        val category = Category(name = "Groceries", parentId = parent.id, type = expense, memo = "Weekly")
+        repository.add(parent)
+        repository.add(category)
+        repository.add(Category(name = "Salary", type = income))
+        assertEquals(category, repository.categoryById(category.id).first())
+    }
+
+    @Test
+    fun `categoryById re-emits when the category is updated and null when it's removed`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        val category = Category(name = "Groceries", type = expense)
+        repository.add(category)
+        val emissions = mutableListOf<Category?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.categoryById(category.id).toList(emissions)
+        }
+        val updated = category.copy(name = "Renamed", type = income)
+        repository.update(updated)
+        repository.removeById(category.id)
+        assertEquals(listOf(category, updated, null), emissions)
     }
 }
