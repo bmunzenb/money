@@ -3,8 +3,16 @@ package com.munzenberger.money.desktop.categories
 import com.munzenberger.money.core.category.CategoryGroup
 import com.munzenberger.money.core.category.CategoryGrouping
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
+import com.munzenberger.money.desktop.getString
 import com.munzenberger.money.desktop.strings
 import javafx.util.StringConverter
+
+/**
+ * A category's path as shown to the user: the [names] from its top-level category down to the category itself,
+ * separated as the account register shows a subcategory.
+ */
+fun categoryPathText(names: List<String>): String =
+    names.reduce { path, name -> strings.getString("register_subcategory_value", path, name) }
 
 /** The category type's name, as shown to the user. */
 val CategoryTypeConstant.label: String

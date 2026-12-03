@@ -1,5 +1,6 @@
 package com.munzenberger.money.desktop.transactions
 
+import com.munzenberger.money.desktop.categories.categoryPathText
 import com.munzenberger.money.desktop.getString
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.transactions.TransactionCategory
@@ -9,9 +10,8 @@ import com.munzenberger.money.presentation.transactions.TransactionCategoryForma
 class DefaultTransactionCategoryFormatter : TransactionCategoryFormatter {
     override fun format(category: TransactionCategory): String = when (category) {
         // The full path from the top-level category, so each category's text is distinct at any depth.
-        is TransactionCategory.Category -> (category.path.ancestors + category.path.category)
-            .map { it.name }
-            .reduce { path, name -> strings.getString("register_subcategory_value", path, name) }
+        is TransactionCategory.Category ->
+            categoryPathText((category.path.ancestors + category.path.category).map { it.name })
         is TransactionCategory.Transfer -> strings.getString("register_transfer_value", category.account.name)
     }
 }
