@@ -109,6 +109,10 @@ class CategorySettingsViewModel(
         }
     }
 
+    fun onMemoChange(memo: String) {
+        _state.update { it.copy(memo = memo) }
+    }
+
     fun onBackClick() {
         navigator.back(from = route)
     }
@@ -126,5 +130,6 @@ class CategorySettingsViewModel(
         type = category.type.value,
         parentName = parent?.let(categoryPathFormatter::format).orEmpty(),
         parent = parent,
+        memo = category.memo.orEmpty(),
     )
 }

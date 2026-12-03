@@ -21,6 +21,7 @@ import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import javafx.geometry.Insets
 import javafx.scene.control.RadioButton
+import javafx.scene.control.TextArea
 import javafx.scene.control.TextField
 import javafx.scene.control.ToggleGroup
 import javafx.scene.layout.Priority
@@ -70,6 +71,12 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private val parentCategoriesError = errorLabel(strings.getString("parent_category_load_error_message"))
 
+    private val commentsArea = TextArea().apply {
+        isWrapText = true
+        prefRowCount = COMMENTS_ROW_COUNT
+        textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
+    }
+
     private val fields = FormGrid().apply {
         addField(strings.getString("category_name_label"), nameField)
         // A radio button's text has no padding of its own, so its label takes none either.
@@ -84,6 +91,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
             parentComboBox,
             parentComboBox.withProgress(parentCategoriesProgress).withError(parentCategoriesError),
         )
+        addField(strings.getString("comments_label"), commentsArea)
     }
 
     // Shows the form once the category being edited loads.
@@ -113,6 +121,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
             }
         )
         renderParent(state)
+        commentsArea.setTextIfChanged(state.memo)
     }
 
     private fun renderParent(state: CategorySettingsUiState) {
@@ -127,5 +136,6 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private companion object {
         const val PREF_WIDTH = 500.0
+        const val COMMENTS_ROW_COUNT = 4
     }
 }
