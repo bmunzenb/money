@@ -2,19 +2,26 @@ package com.munzenberger.money.presentation.categories
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.munzenberger.money.core.category.CategoryInput
+import com.munzenberger.money.core.category.CategoryInputError
 import com.munzenberger.money.core.category.CategoryPath
+import com.munzenberger.money.core.category.CreateCategoryUseCase
 import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.category.GetCategoryUseCase
+import com.munzenberger.money.core.category.SaveCategoryResult
+import com.munzenberger.money.core.category.UpdateCategoryUseCase
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import com.munzenberger.money.presentation.state.toLoadState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,11 +37,15 @@ import kotlinx.coroutines.launch
  * The category form, shown at [route]. For [Route.CategorySettings], it edits that category, starting from its saved
  * values; for [Route.NewCategory], it adds a new category.
  */
+// One handler per field, so the function count grows with the form.
+@Suppress("TooManyFunctions")
 class CategorySettingsViewModel(
-    // This screen's route, so going back only pops this screen.
+    // This screen's route, so going back only pops this screen, even if a save finishes after the user has left it.
     private val route: Route.CategoryFormRoute,
     private val repositoryController: MoneyRepositoryController,
     private val navigator: Navigator,
+    private val createCategory: CreateCategoryUseCase,
+    private val updateCategory: UpdateCategoryUseCase,
     private val getCategory: GetCategoryUseCase,
     private val getCategories: GetCategoriesUseCase,
     // Formats each category's path as the UI shows it, to find the parent the user picked from its text.
@@ -115,16 +126,23 @@ class CategorySettingsViewModel(
     }
 
     fun onNameChange(name: String) {
-        _state.update { it.copy(name = name) }
+        // Clear the error as soon as the name is filled in.
+        _state.update { it.copy(name = name, isNameError = it.isNameError && name.isBlank()) }
     }
 
     fun onTypeChange(type: CategoryType) {
-        _state.update { it.copy(type = type) }
+        _state.update { it.copy(type = type, isTypeError = false) }
     }
 
     fun onParentNameChange(parentName: String) {
         _state.update {
-            it.copy(parentName = parentName, parent = it.parentCategories.loadedOrEmpty.matching(parentName))
+            val parent = it.parentCategories.loadedOrEmpty.matching(parentName)
+            // Clear the error as soon as the text is blank or matches a category.
+            it.copy(
+                parentName = parentName,
+                parent = parent,
+                isParentError = it.isParentError && parentName.isNotBlank() && parent == null,
+            )
         }
     }
 
@@ -132,7 +150,45 @@ class CategorySettingsViewModel(
         _state.update { it.copy(memo = memo) }
     }
 
+    fun onSaveClick() {
+        val current = _state.value
+        if (!current.canSave) return
+
+        // Without the categories, a typed parent can't be matched to one, so it would be reported as unknown.
+        val isParentUnmatchable = current.parentCategories is LoadState.Error && current.parentName.isNotBlank()
+        val repository = repositoryController.repository
+        if (repository == null || isParentUnmatchable) {
+            _state.update { it.copy(saveState = SaveState.Failed) }
+            return
+        }
+
+        _state.update { it.copy(saveState = SaveState.Saving) }
+
+        viewModelScope.launch {
+            val input = current.toCategoryInput()
+            val result = if (categoryId == null) {
+                createCategory(repository, input)
+            } else {
+                updateCategory(repository, categoryId, input)
+            }
+            when (result) {
+                is SaveCategoryResult.Success -> navigator.back(from = route)
+                is SaveCategoryResult.Invalid -> _state.update {
+                    it.copy(
+                        isNameError = CategoryInputError.BlankName in result.errors,
+                        isTypeError = CategoryInputError.MissingCategoryType in result.errors,
+                        isParentError = CategoryInputError.UnknownParent in result.errors,
+                        saveState = SaveState.Idle,
+                    )
+                }
+                is SaveCategoryResult.Failure -> _state.update { it.copy(saveState = SaveState.Failed) }
+            }
+        }
+    }
+
+    // Leaving while saving would drop the save's result, so the user stays until it finishes.
     fun onBackClick() {
+        if (_state.value.saveState == SaveState.Saving) return
         navigator.back(from = route)
     }
 
@@ -152,3 +208,11 @@ class CategorySettingsViewModel(
         memo = category.memo.orEmpty(),
     )
 }
+
+private fun CategorySettingsUiState.toCategoryInput() = CategoryInput(
+    name = name,
+    categoryType = type,
+    parentName = parentName,
+    parent = parent?.category,
+    memo = memo,
+)
