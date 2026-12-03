@@ -53,6 +53,7 @@ class CategorySettingsViewModelTest {
 
     private fun repository(categories: Flow<List<Category>> = flowOf(emptyList())) =
         mockk<MoneyRepository>(relaxUnitFun = true) {
+            every { this@mockk.categories } returns categories
             val categoryId = slot<CategoryId>()
             every { categoryById(capture(categoryId)) } answers {
                 val id = categoryId.captured
@@ -168,6 +169,57 @@ class CategorySettingsViewModelTest {
         viewModel.onTypeChange(CategoryTypeConstant.Income)
 
         assertEquals(CategoryTypeConstant.Income, viewModel.state.value.type)
+    }
+
+    @Test
+    fun `the parent categories are loading until a repository is connected`() {
+        assertEquals(LoadState.Loading, viewModel().state.value.parentCategories)
+    }
+
+    @Test
+    fun `the parent categories are the categories without a parent, sorted by name`() = runTest {
+        val utilities = Category(name = "utilities", type = expense)
+        val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+        val salary = Category(name = "Salary", type = income)
+        val viewModel = viewModel()
+
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric, salary, existingCategory))))
+
+        assertEquals(
+            LoadState.Loaded(listOf(existingCategory, salary, utilities)),
+            viewModel.state.value.parentCategories,
+        )
+    }
+
+    @Test
+    fun `the parent categories leave out the category being edited`() = runTest {
+        val salary = Category(name = "Salary", type = income)
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory, salary))))
+
+        assertEquals(LoadState.Loaded(listOf(salary)), viewModel.state.value.parentCategories)
+    }
+
+    @Test
+    fun `the parent categories follow changes to the categories`() = runTest {
+        val categories = MutableStateFlow(listOf(existingCategory))
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = categories))
+        val salary = Category(name = "Salary", type = income)
+
+        categories.value = listOf(existingCategory, salary)
+
+        assertEquals(LoadState.Loaded(listOf(existingCategory, salary)), viewModel.state.value.parentCategories)
+    }
+
+    @Test
+    fun `the parent categories are an error when they can't be loaded`() = runTest {
+        val viewModel = viewModel()
+
+        fixture.connect(repository(categories = flow { error("query failed") }))
+
+        assertEquals(LoadState.Error, viewModel.state.value.parentCategories)
     }
 
     @Test

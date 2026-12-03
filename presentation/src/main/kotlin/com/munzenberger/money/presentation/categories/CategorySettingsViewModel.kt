@@ -8,9 +8,11 @@ import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.resultFlow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.toLoadState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +43,17 @@ class CategorySettingsViewModel(
     val state: StateFlow<CategorySettingsUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            repositoryController.resultFlow { it.categories }.collect { result ->
+                val parentCategories = result.map { categories ->
+                    // A category can't be its own parent, so the one being edited is left out.
+                    categories
+                        .filter { it.parentId == null && it.id != categoryId }
+                        .sortedBy { it.name.lowercase() }
+                }.toLoadState()
+                _state.update { it.copy(parentCategories = parentCategories) }
+            }
+        }
         if (categoryId != null) {
             viewModelScope.launch { loadExistingCategory(categoryId) }
         }
