@@ -1,6 +1,7 @@
 package com.munzenberger.money.presentation.categories
 
 import com.munzenberger.money.data.api.category.Category
+import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.presentation.state.LoadState
 
 /** The category form, for adding a new category or editing an existing one. */
@@ -12,6 +13,8 @@ data class CategorySettingsUiState(
     val existingCategory: LoadState<Category>? = null,
     /** The text in the category's name field. A category must have a name. */
     val name: String = "",
+    /** Whether the category is for income or expenses. A new category starts as an expense. */
+    val type: CategoryTypeConstant = CategoryTypeConstant.Expense,
 ) {
     val isEditing: Boolean
         get() = existingCategory != null
