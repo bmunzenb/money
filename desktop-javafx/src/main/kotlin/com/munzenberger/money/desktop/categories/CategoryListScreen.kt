@@ -7,6 +7,7 @@ import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.categories.CategoryListUiState
 import com.munzenberger.money.presentation.categories.CategoryListViewModel
+import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.loadedOrEmpty
 import javafx.geometry.Insets
@@ -19,10 +20,14 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
 import javafx.scene.layout.VBox
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
-/** Lists the categories as trees, with a heading and a row of controls to group them and add a new one. */
-class CategoryListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING) {
+/** Lists the categories by their full paths, with a heading and a row of controls to group them and add a new one. */
+class CategoryListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING), KoinComponent {
     private val viewModel: CategoryListViewModel = scope.viewModel()
+
+    private val preferences: UserPreferences by inject()
 
     private val heading = ScreenHeading(strings.getString("category_list_title"))
 
@@ -66,6 +71,7 @@ class CategoryListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING) {
     private val emptyMessage = Label(strings.getString("category_list_empty_message"))
 
     private val categoryTable = CategoryListTable(
+        preferences = preferences,
         onCategoryClick = viewModel::onCategoryClick,
         onCategorySettingsClick = viewModel::onCategorySettingsClick,
     ).apply {
