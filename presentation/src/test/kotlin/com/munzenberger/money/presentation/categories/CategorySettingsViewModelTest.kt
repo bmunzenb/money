@@ -1,8 +1,13 @@
 package com.munzenberger.money.presentation.categories
 
+import com.munzenberger.money.core.category.CategoryInput
+import com.munzenberger.money.core.category.CategoryInputError
 import com.munzenberger.money.core.category.CategoryPath
+import com.munzenberger.money.core.category.CreateCategoryUseCase
 import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.category.GetCategoryUseCase
+import com.munzenberger.money.core.category.SaveCategoryResult
+import com.munzenberger.money.core.category.UpdateCategoryUseCase
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
@@ -13,9 +18,13 @@ import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -41,6 +50,8 @@ class CategorySettingsViewModelTest {
 
     private val navigator = Navigator()
     private val fixture = MoneyRepositoryControllerFixture()
+    private val createCategory = mockk<CreateCategoryUseCase>()
+    private val updateCategory = mockk<UpdateCategoryUseCase>()
 
     // The real use case, a thin read over the repository mock's categoryById, so these tests cover how the form
     // treats a missing or unreadable category without restating the use case's mapping in a mock.
@@ -56,6 +67,8 @@ class CategorySettingsViewModelTest {
         route,
         fixture.controller,
         navigator,
+        createCategory,
+        updateCategory,
         getCategory,
         getCategories,
         categoryPathFormatter,
@@ -441,5 +454,289 @@ class CategorySettingsViewModelTest {
         viewModel().onBackClick()
 
         assertEquals(listOf(Route.CategoryList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onBackClick is ignored while saving`() = runTest {
+        coEvery { createCategory(any(), any()) } coAnswers { CompletableDeferred<SaveCategoryResult>().await() }
+        fixture.connect(repository())
+        navigator.navigate { clear(); add(Route.CategoryList); add(Route.NewCategory) }
+        val viewModel = viewModel()
+        viewModel.onSaveClick()
+
+        viewModel.onBackClick()
+
+        assertEquals(listOf(Route.CategoryList, Route.NewCategory), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onSaveClick passes the form's values to the use case`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(emptySet())
+        val utilities = Category(name = "Utilities", type = expense)
+        fixture.connect(repository(categories = flowOf(listOf(utilities))))
+        val viewModel = viewModel()
+        viewModel.onNameChange("Electric")
+        viewModel.onTypeChange(expense)
+        viewModel.onParentNameChange("Utilities")
+        viewModel.onMemoChange("Monthly bill.")
+
+        viewModel.onSaveClick()
+
+        coVerify {
+            createCategory(
+                any(),
+                CategoryInput(
+                    name = "Electric",
+                    categoryType = expense,
+                    parentName = "Utilities",
+                    parent = utilities,
+                    memo = "Monthly bill.",
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `onSaveClick saves to the open repository`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(emptySet())
+        val repository = repository()
+        fixture.connect(repository)
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        coVerify { createCategory(repository, any()) }
+    }
+
+    @Test
+    fun `saving fails without an open repository`() = runTest {
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        fixture.controller.close()
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { createCategory(any(), any()) }
+    }
+
+    @Test
+    fun `invalid fields are marked as errors when saving`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(
+            setOf(
+                CategoryInputError.BlankName,
+                CategoryInputError.MissingCategoryType,
+                CategoryInputError.UnknownParent,
+            )
+        )
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        val state = viewModel.state.value
+        assertTrue(state.isNameError)
+        assertTrue(state.isTypeError)
+        assertTrue(state.isParentError)
+        assertEquals(SaveState.Idle, state.saveState)
+    }
+
+    @Test
+    fun `valid fields are not marked as errors when saving`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(setOf(CategoryInputError.BlankName))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertTrue(viewModel.state.value.isNameError)
+        assertFalse(viewModel.state.value.isTypeError)
+        assertFalse(viewModel.state.value.isParentError)
+    }
+
+    @Test
+    fun `entering a name clears the name error`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(setOf(CategoryInputError.BlankName))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        viewModel.onSaveClick()
+
+        viewModel.onNameChange(" ")
+        assertTrue(viewModel.state.value.isNameError)
+
+        viewModel.onNameChange("Groceries")
+        assertFalse(viewModel.state.value.isNameError)
+    }
+
+    @Test
+    fun `picking a type clears the type error`() = runTest {
+        coEvery { createCategory(any(), any()) } returns
+            SaveCategoryResult.Invalid(setOf(CategoryInputError.MissingCategoryType))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        viewModel.onSaveClick()
+
+        viewModel.onTypeChange(income)
+
+        assertFalse(viewModel.state.value.isTypeError)
+    }
+
+    @Test
+    fun `matching or clearing the parent clears the parent error`() = runTest {
+        coEvery { createCategory(any(), any()) } returns
+            SaveCategoryResult.Invalid(setOf(CategoryInputError.UnknownParent))
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+        val viewModel = viewModel()
+        viewModel.onParentNameChange("Unknown")
+        viewModel.onSaveClick()
+
+        viewModel.onParentNameChange("Gro")
+        assertTrue(viewModel.state.value.isParentError)
+
+        viewModel.onParentNameChange("Groceries")
+        assertFalse(viewModel.state.value.isParentError)
+
+        viewModel.onParentNameChange("Unknown")
+        viewModel.onSaveClick()
+        viewModel.onParentNameChange("")
+        assertFalse(viewModel.state.value.isParentError)
+    }
+
+    @Test
+    fun `the form is saving until the use case returns`() = runTest {
+        val result = CompletableDeferred<SaveCategoryResult>()
+        coEvery { createCategory(any(), any()) } coAnswers { result.await() }
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+        assertEquals(SaveState.Saving, viewModel.state.value.saveState)
+
+        result.complete(SaveCategoryResult.Failure(IllegalStateException("write failed")))
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `onSaveClick is ignored while already saving`() = runTest {
+        coEvery { createCategory(any(), any()) } coAnswers { CompletableDeferred<SaveCategoryResult>().await() }
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+        viewModel.onSaveClick()
+
+        coVerify(exactly = 1) { createCategory(any(), any()) }
+    }
+
+    @Test
+    fun `saving successfully pops the new category route from the back stack`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Success(existingCategory)
+        navigator.navigate { clear(); add(Route.CategoryList); add(Route.NewCategory) }
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertEquals(listOf(Route.CategoryList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a save that finishes after leaving the screen doesn't pop another screen`() = runTest {
+        val result = CompletableDeferred<SaveCategoryResult>()
+        coEvery { createCategory(any(), any()) } coAnswers { result.await() }
+        navigator.navigate { clear(); add(Route.CategoryList); add(Route.NewCategory) }
+        fixture.connect(repository())
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+        navigator.navigate { clear(); add(Route.AccountList) }
+        result.complete(SaveCategoryResult.Success(existingCategory))
+
+        assertEquals(listOf(Route.AccountList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a failed save can be retried`() = runTest {
+        coEvery { createCategory(any(), any()) } returns
+            SaveCategoryResult.Failure(IllegalStateException("write failed"))
+        fixture.connect(repository())
+        val viewModel = viewModel()
+        viewModel.onSaveClick()
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+
+        viewModel.onSaveClick()
+
+        coVerify(exactly = 2) { createCategory(any(), any()) }
+    }
+
+    @Test
+    fun `onSaveClick is ignored until an existing category is loaded`() {
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Idle, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { updateCategory(any(), any(), any()) }
+    }
+
+    @Test
+    fun `onSaveClick is ignored while the parent categories are loading`() = runTest {
+        fixture.connect(repository(categories = MutableSharedFlow()))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        assertFalse(viewModel.state.value.canSave)
+        coVerify(exactly = 0) { createCategory(any(), any()) }
+    }
+
+    @Test
+    fun `saving an existing category updates it with the form's values`() = runTest {
+        coEvery { updateCategory(any(), any(), any()) } returns SaveCategoryResult.Success(existingCategory)
+        navigator.navigate { clear(); add(Route.CategoryList); add(Route.CategorySettings(existingCategory.id)) }
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+        viewModel.onNameChange("Food")
+
+        viewModel.onSaveClick()
+
+        coVerify {
+            updateCategory(
+                any(),
+                existingCategory.id,
+                CategoryInput(
+                    name = "Food",
+                    categoryType = expense,
+                    parentName = "",
+                    parent = null,
+                    memo = "Weekly shopping.",
+                ),
+            )
+        }
+        coVerify(exactly = 0) { createCategory(any(), any()) }
+        assertEquals(listOf(Route.CategoryList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `saving a parent's path fails when the parent categories couldn't be loaded`() = runTest {
+        fixture.connect(repository(categories = flow { error("query failed") }))
+        val viewModel = viewModel()
+        viewModel.onParentNameChange("Utilities")
+
+        viewModel.onSaveClick()
+
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+        coVerify(exactly = 0) { createCategory(any(), any()) }
+    }
+
+    @Test
+    fun `saving a top-level category works when the parent categories couldn't be loaded`() = runTest {
+        coEvery { createCategory(any(), any()) } returns SaveCategoryResult.Invalid(emptySet())
+        fixture.connect(repository(categories = flow { error("query failed") }))
+        val viewModel = viewModel()
+
+        viewModel.onSaveClick()
+
+        coVerify(exactly = 1) { createCategory(any(), any()) }
     }
 }
