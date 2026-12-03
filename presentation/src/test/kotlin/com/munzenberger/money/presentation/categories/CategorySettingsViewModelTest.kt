@@ -1,5 +1,7 @@
 package com.munzenberger.money.presentation.categories
 
+import com.munzenberger.money.core.category.CategoryPath
+import com.munzenberger.money.core.category.GetCategoriesUseCase
 import com.munzenberger.money.core.category.GetCategoryUseCase
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.category.Category
@@ -42,9 +44,21 @@ class CategorySettingsViewModelTest {
     // The real use case, a thin read over the repository mock's categoryById, so these tests cover how the form
     // treats a missing or unreadable category without restating the use case's mapping in a mock.
     private val getCategory = GetCategoryUseCase()
+    private val getCategories = GetCategoriesUseCase()
 
-    private fun viewModel(route: Route.CategoryFormRoute = Route.NewCategory) =
-        CategorySettingsViewModel(route, fixture.controller, navigator, getCategory)
+    // Formats a category by the names on its path, separated by " : ".
+    private val categoryPathFormatter = CategoryPathFormatter { path ->
+        (path.ancestors + path.category).joinToString(" : ") { it.name }
+    }
+
+    private fun viewModel(route: Route.CategoryFormRoute = Route.NewCategory) = CategorySettingsViewModel(
+        route,
+        fixture.controller,
+        navigator,
+        getCategory,
+        getCategories,
+        categoryPathFormatter,
+    )
 
     private val income = CategoryType(id = CategoryTypeId(1), value = CategoryTypeConstant.Income)
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
@@ -177,7 +191,7 @@ class CategorySettingsViewModelTest {
     }
 
     @Test
-    fun `the parent categories are the categories without a parent, sorted by name`() = runTest {
+    fun `the parent categories are all the categories by path, each after its parent`() = runTest {
         val utilities = Category(name = "utilities", type = expense)
         val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
         val salary = Category(name = "Salary", type = income)
@@ -186,19 +200,44 @@ class CategorySettingsViewModelTest {
         fixture.connect(repository(categories = flowOf(listOf(utilities, electric, salary, existingCategory))))
 
         assertEquals(
-            LoadState.Loaded(listOf(existingCategory, salary, utilities)),
+            LoadState.Loaded(
+                listOf(
+                    CategoryPath(existingCategory),
+                    CategoryPath(salary),
+                    CategoryPath(utilities),
+                    CategoryPath(electric, ancestors = listOf(utilities)),
+                )
+            ),
             viewModel.state.value.parentCategories,
         )
     }
 
     @Test
-    fun `the parent categories leave out the category being edited`() = runTest {
-        val salary = Category(name = "Salary", type = income)
-        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+    fun `the parent categories leave out the category being edited and its subcategories`() = runTest {
+        val utilities = Category(name = "Utilities", type = expense)
+        val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+        val peak = Category(name = "Peak", parentId = electric.id, type = expense)
+        val water = Category(name = "Water", parentId = utilities.id, type = expense)
+        val viewModel = viewModel(Route.CategorySettings(electric.id))
 
-        fixture.connect(repository(categories = flowOf(listOf(existingCategory, salary))))
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric, peak, water))))
 
-        assertEquals(LoadState.Loaded(listOf(salary)), viewModel.state.value.parentCategories)
+        assertEquals(
+            LoadState.Loaded(listOf(CategoryPath(utilities), CategoryPath(water, ancestors = listOf(utilities)))),
+            viewModel.state.value.parentCategories,
+        )
+    }
+
+    @Test
+    fun `onParentNameChange matches a subcategory by its path`() = runTest {
+        val utilities = Category(name = "Utilities", type = expense)
+        val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+        val viewModel = viewModel()
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric))))
+
+        viewModel.onParentNameChange("utilities : electric")
+
+        assertEquals(CategoryPath(electric, ancestors = listOf(utilities)), viewModel.state.value.parent)
     }
 
     @Test
@@ -210,7 +249,10 @@ class CategorySettingsViewModelTest {
 
         categories.value = listOf(existingCategory, salary)
 
-        assertEquals(LoadState.Loaded(listOf(existingCategory, salary)), viewModel.state.value.parentCategories)
+        assertEquals(
+            LoadState.Loaded(listOf(CategoryPath(existingCategory), CategoryPath(salary))),
+            viewModel.state.value.parentCategories,
+        )
     }
 
     @Test
@@ -239,7 +281,20 @@ class CategorySettingsViewModelTest {
         fixture.connect(repository(categories = flowOf(listOf(utilities, electric))))
 
         assertEquals("Utilities", viewModel.state.value.parentName)
-        assertEquals(utilities, viewModel.state.value.parent)
+        assertEquals(CategoryPath(utilities), viewModel.state.value.parent)
+    }
+
+    @Test
+    fun `an existing category fills in its parent by the parent's path`() = runTest {
+        val utilities = Category(name = "Utilities", type = expense)
+        val electric = Category(name = "Electric", parentId = utilities.id, type = expense)
+        val peak = Category(name = "Peak", parentId = electric.id, type = expense)
+        val viewModel = viewModel(Route.CategorySettings(peak.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(utilities, electric, peak))))
+
+        assertEquals("Utilities : Electric", viewModel.state.value.parentName)
+        assertEquals(CategoryPath(electric, ancestors = listOf(utilities)), viewModel.state.value.parent)
     }
 
     @Test
@@ -260,7 +315,7 @@ class CategorySettingsViewModelTest {
         viewModel.onParentNameChange(" groceries ")
 
         assertEquals(" groceries ", viewModel.state.value.parentName)
-        assertEquals(existingCategory, viewModel.state.value.parent)
+        assertEquals(CategoryPath(existingCategory), viewModel.state.value.parent)
     }
 
     @Test
@@ -283,7 +338,7 @@ class CategorySettingsViewModelTest {
 
         fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
 
-        assertEquals(existingCategory, viewModel.state.value.parent)
+        assertEquals(CategoryPath(existingCategory), viewModel.state.value.parent)
     }
 
     @Test
