@@ -2,6 +2,7 @@ package com.munzenberger.money.data.sql.category
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.category.CategoryRepository
@@ -11,6 +12,7 @@ import com.munzenberger.money.data.sql.requireOneRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlin.coroutines.CoroutineContext
+import kotlin.uuid.Uuid
 
 internal class SqlCategoryRepository(
     private val database: MoneyDatabase,
@@ -18,17 +20,14 @@ internal class SqlCategoryRepository(
 ) : CategoryRepository, CategoryWriter {
 
     override val categories: Flow<List<Category>> = database.categoryQueries
-        .selectAll { id, name, parentId, memo, typeId, typeValue ->
-            Category(
-                id = CategoryId(id),
-                name = name,
-                parentId = parentId?.let { CategoryId(it) },
-                type = categoryType(typeId, typeValue),
-                memo = memo,
-            )
-        }
+        .selectAll(::category)
         .asFlow()
         .mapToList(context)
+
+    override fun categoryById(categoryId: CategoryId): Flow<Category?> = database.categoryQueries
+        .selectById(categoryId.value, ::category)
+        .asFlow()
+        .mapToOneOrNull(context)
 
     override fun add(category: Category) {
         database.categoryQueries.insert(
@@ -54,3 +53,19 @@ internal class SqlCategoryRepository(
         database.categoryQueries.deleteById(categoryId.value)
     }
 }
+
+/** Maps a row of `selectAll` or `selectById`, which select the same columns, to a [Category]. */
+private fun category(
+    id: Uuid,
+    name: String,
+    parentId: Uuid?,
+    memo: String?,
+    typeId: Long,
+    typeValue: String,
+) = Category(
+    id = CategoryId(id),
+    name = name,
+    parentId = parentId?.let { CategoryId(it) },
+    type = categoryType(typeId, typeValue),
+    memo = memo,
+)

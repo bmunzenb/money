@@ -1,28 +1,147 @@
 package com.munzenberger.money.presentation.categories
 
+import com.munzenberger.money.core.category.GetCategoryUseCase
+import com.munzenberger.money.data.api.MoneyRepository
+import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.category.CategoryType
+import com.munzenberger.money.data.api.category.CategoryTypeConstant
+import com.munzenberger.money.data.api.category.CategoryTypeId
+import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.state.LoadState
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CategorySettingsViewModelTest {
 
     private val navigator = Navigator()
+    private val fixture = MoneyRepositoryControllerFixture()
+
+    // The real use case, a thin read over the repository mock's categoryById, so these tests cover how the form
+    // treats a missing or unreadable category without restating the use case's mapping in a mock.
+    private val getCategory = GetCategoryUseCase()
 
     private fun viewModel(route: Route.CategoryFormRoute = Route.NewCategory) =
-        CategorySettingsViewModel(route, navigator)
+        CategorySettingsViewModel(route, fixture.controller, navigator, getCategory)
 
-    @Test
-    fun `a new category isn't editing`() {
-        assertFalse(viewModel(Route.NewCategory).state.value.isEditing)
+    private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
+
+    private val existingCategory = Category(name = "Groceries", type = expense, memo = "Weekly shopping.")
+
+    private fun repository(categories: Flow<List<Category>> = flowOf(emptyList())) =
+        mockk<MoneyRepository>(relaxUnitFun = true) {
+            val categoryId = slot<CategoryId>()
+            every { categoryById(capture(categoryId)) } answers {
+                val id = categoryId.captured
+                categories.map { list -> list.firstOrNull { it.id == id } }
+            }
+        }
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     @Test
-    fun `category settings is editing`() {
-        assertTrue(viewModel(Route.CategorySettings(CategoryId())).state.value.isEditing)
+    fun `a new category isn't editing an existing one`() {
+        val viewModel = viewModel(Route.NewCategory)
+
+        assertNull(viewModel.state.value.existingCategory)
+        assertFalse(viewModel.state.value.isEditing)
+        assertTrue(viewModel.state.value.isFormReady)
+    }
+
+    @Test
+    fun `an existing category is loading until a repository is connected`() {
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        assertEquals(LoadState.Loading, viewModel.state.value.existingCategory)
+        assertTrue(viewModel.state.value.isEditing)
+        assertFalse(viewModel.state.value.isFormReady)
+    }
+
+    @Test
+    fun `an existing category fills in the form`() = runTest {
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        val state = viewModel.state.value
+        assertEquals(LoadState.Loaded(existingCategory), state.existingCategory)
+        assertTrue(state.isFormReady)
+        assertEquals("Groceries", state.name)
+    }
+
+    @Test
+    fun `an existing category is an error when it isn't found`() = runTest {
+        val viewModel = viewModel(Route.CategorySettings(CategoryId()))
+
+        fixture.connect(repository(categories = flowOf(listOf(existingCategory))))
+
+        assertEquals(LoadState.Error, viewModel.state.value.existingCategory)
+        assertFalse(viewModel.state.value.isFormReady)
+    }
+
+    @Test
+    fun `an existing category is an error when it can't be loaded`() = runTest {
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+
+        fixture.connect(repository(categories = flow { error("query failed") }))
+
+        assertEquals(LoadState.Error, viewModel.state.value.existingCategory)
+    }
+
+    @Test
+    fun `later changes to an existing category don't overwrite the form`() = runTest {
+        val categories = MutableStateFlow(listOf(existingCategory))
+        val viewModel = viewModel(Route.CategorySettings(existingCategory.id))
+        fixture.connect(repository(categories = categories))
+        viewModel.onNameChange("Food")
+
+        categories.value = listOf(existingCategory.copy(name = "Renamed elsewhere"))
+
+        assertEquals("Food", viewModel.state.value.name)
+    }
+
+    @Test
+    fun `the name starts blank`() {
+        assertEquals("", viewModel().state.value.name)
+    }
+
+    @Test
+    fun `onNameChange updates the name`() {
+        val viewModel = viewModel()
+
+        viewModel.onNameChange("Groceries")
+
+        assertEquals("Groceries", viewModel.state.value.name)
     }
 
     @Test

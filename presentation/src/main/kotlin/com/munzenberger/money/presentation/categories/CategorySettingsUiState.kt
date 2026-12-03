@@ -1,7 +1,22 @@
 package com.munzenberger.money.presentation.categories
 
+import com.munzenberger.money.data.api.category.Category
+import com.munzenberger.money.presentation.state.LoadState
+
 /** The category form, for adding a new category or editing an existing one. */
 data class CategorySettingsUiState(
-    /** Whether the form edits an existing category, rather than adding a new one. */
-    val isEditing: Boolean = false,
-)
+    /**
+     * The category being edited, as it was when the form was filled in from it, or null when adding a new
+     * category. The fields can't be shown until it's loaded.
+     */
+    val existingCategory: LoadState<Category>? = null,
+    /** The text in the category's name field. A category must have a name. */
+    val name: String = "",
+) {
+    val isEditing: Boolean
+        get() = existingCategory != null
+
+    /** Whether the fields can be shown: always for a new category, or once the category being edited is loaded. */
+    val isFormReady: Boolean
+        get() = existingCategory == null || existingCategory is LoadState.Loaded
+}
