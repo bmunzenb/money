@@ -68,3 +68,30 @@ JOIN Account ON t.account_id = Account.id
 LEFT JOIN Payee ON t.payee_id = Payee.id
 JOIN TransactionStatus ON TransferEntry.status_id = TransactionStatus.id
 WHERE TransferEntry.account_id = ?;
+
+-- The category entries in a category or any of its descendants, each with its transaction's details. UNION, unlike
+-- UNION ALL, skips categories already found, so a parent cycle ends the recursion instead of repeating it.
+selectCategoryRegisterEntries:
+WITH RECURSIVE category_tree(id) AS (
+    SELECT id FROM Category WHERE id = ?
+    UNION
+    SELECT Category.id FROM Category JOIN category_tree ON Category.parent_id = category_tree.id
+)
+SELECT
+    CategoryEntry.id AS id,
+    t.id AS transaction_id,
+    t.account_id AS account_id,
+    Account.name AS account_name,
+    t.date AS date,
+    t.payee_id AS payee_id,
+    Payee.name AS payee_name,
+    CategoryEntry.category_id AS category_id,
+    Category.name AS category_name,
+    CategoryEntry.amount AS amount
+FROM CategoryEntry
+JOIN category_tree ON CategoryEntry.category_id = category_tree.id
+JOIN Category ON CategoryEntry.category_id = Category.id
+JOIN "Transaction" AS t ON CategoryEntry.transaction_id = t.id
+JOIN Account ON t.account_id = Account.id
+LEFT JOIN Payee ON t.payee_id = Payee.id
+ORDER BY t.date, t.created, t.id, CategoryEntry.order_in_transaction, CategoryEntry.id;
