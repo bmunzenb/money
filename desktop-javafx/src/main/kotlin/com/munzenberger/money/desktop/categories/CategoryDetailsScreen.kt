@@ -1,0 +1,70 @@
+package com.munzenberger.money.desktop.categories
+
+import com.munzenberger.money.desktop.components.ScreenHeading
+import com.munzenberger.money.desktop.components.errorLabel
+import com.munzenberger.money.desktop.components.smallProgressIndicator
+import com.munzenberger.money.desktop.navigation.ScreenScope
+import com.munzenberger.money.desktop.strings
+import com.munzenberger.money.desktop.theme.Spacing
+import com.munzenberger.money.presentation.categories.CategoryDetailsUiState
+import com.munzenberger.money.presentation.categories.CategoryDetailsViewModel
+import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.state.LoadState
+import javafx.geometry.Insets
+import javafx.geometry.Pos
+import javafx.scene.control.Button
+import javafx.scene.layout.HBox
+import javafx.scene.layout.Priority
+import javafx.scene.layout.Region
+import javafx.scene.layout.VBox
+import org.koin.core.parameter.parametersOf
+
+/** A category's details, headed by the category's name, with a button to see the category's settings. */
+class CategoryDetailsScreen(
+    scope: ScreenScope,
+    route: Route.CategoryDetails,
+) : VBox(Spacing.CONTROL_SPACING) {
+    private val viewModel: CategoryDetailsViewModel = scope.viewModel { parametersOf(route) }
+
+    private val headingProgress = smallProgressIndicator()
+
+    private val heading = ScreenHeading("")
+
+    private val headingError = errorLabel(strings.getString("category_load_error_message"))
+
+    // Holds the progress indicator while the category loads, its name once it has, or the error message if it can't
+    // be loaded or no longer exists.
+    private val header = HBox().apply {
+        alignment = Pos.CENTER_LEFT
+    }
+
+    private val categorySettingsButton = Button(strings.getString("category_settings_button_title")).apply {
+        isDisable = true
+        setOnAction { viewModel.onCategorySettingsClick() }
+    }
+
+    // Pushes the button to the end of the row.
+    private val spacer = Region().apply { HBox.setHgrow(this, Priority.ALWAYS) }
+
+    private val controls = HBox(Spacing.CONTROL_SPACING).apply {
+        alignment = Pos.CENTER_LEFT
+        children.setAll(spacer, categorySettingsButton)
+    }
+
+    init {
+        padding = Insets(Spacing.SCREEN_PADDING)
+        children.setAll(header, controls)
+        scope.collect(viewModel.state, ::render)
+    }
+
+    private fun render(state: CategoryDetailsUiState) {
+        val headerContent = when (val category = state.category) {
+            LoadState.Loading -> headingProgress
+            LoadState.Error -> headingError
+            is LoadState.Loaded -> heading.apply { text = category.value.name }
+        }
+        header.children.setAll(headerContent)
+
+        categorySettingsButton.isDisable = !state.canOpenCategorySettings
+    }
+}

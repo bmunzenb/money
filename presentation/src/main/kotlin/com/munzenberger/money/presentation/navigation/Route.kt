@@ -68,4 +68,7 @@ sealed interface Route {
 
     @Serializable
     data class CategorySettings(val categoryId: CategoryId) : CategoryFormRoute
+
+    @Serializable
+    data class CategoryDetails(val categoryId: CategoryId) : Route
 }
