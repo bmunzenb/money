@@ -26,10 +26,16 @@ class FilterComboBox : ComboBox<String>() {
     private val sourceItems: ObservableList<String> = FXCollections.observableArrayList()
     private val filteredItems = FilteredList(sourceItems)
 
-    /** The items the list can show, which it filters as the user types. */
+    /**
+     * The items the list can show, which it filters as the user types. Setting them while the user is typing, such as
+     * when they finish loading, shows the items that match as typing does.
+     */
     var allItems: List<String>
         get() = sourceItems
-        set(value) = keepingText { sourceItems.setAll(value) }
+        set(value) {
+            keepingText { sourceItems.setAll(value) }
+            showMatchesAgain()
+        }
 
     // Held by the combo box, since the list it follows holds it only weakly, so a combo box that's discarded, such as a
     // table cell's, can be collected.
@@ -93,7 +99,12 @@ class FilterComboBox : ComboBox<String>() {
     // filtering keeps the filter, and any other way shows all the items.
     override fun show() {
         if (isShowing || isReadOnly) return
-        if (!isShowingFiltered) filter("")
+        if (!isShowingFiltered) {
+            filter("")
+            // The screens fill the field in by setting the editor's text, which leaves the value as it was, so the item
+            // the text names is made the value, highlighting it in the list, and Down moves on from it.
+            keepingText { value = editor.text.takeIf { it in sourceItems } }
+        }
         unpinListSize()
         super.show()
     }
@@ -150,6 +161,17 @@ class FilterComboBox : ComboBox<String>() {
     // The list the skin shows in the popup, once the skin exists.
     private val popupList: ListView<*>?
         get() = (skin as? ComboBoxListViewSkin<*>)?.popupContent as? ListView<*>
+
+    // After the items change, the list is shown as typing would show it: hidden while nothing matches, and otherwise
+    // shown again to fit the items. One that typing hid for having no matches is shown once some do, while the user
+    // is still in the field and its text is still what they typed.
+    private fun showMatchesAgain() {
+        val isStillTyping = filterText.isNotEmpty() && filterText == editor.text && isFocused
+        when {
+            filteredItems.isEmpty() -> hide()
+            isShowing || isStillTyping -> showFiltered()
+        }
+    }
 
     // The skin sizes the list only as it's shown. It's hidden and shown again, keeping the filter, so it fits the items
     // that match, even when there are fewer of them.
