@@ -1,7 +1,7 @@
 package com.munzenberger.money.desktop.categories
 
 import com.munzenberger.money.data.api.category.CategoryType
-import com.munzenberger.money.desktop.components.AutoCompleteComboBox
+import com.munzenberger.money.desktop.components.FilterComboBox
 import com.munzenberger.money.desktop.components.FormFooter
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
@@ -66,8 +66,9 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
     private val categoryTypesError = errorLabel()
 
     // Holds the parent categories' paths. The ViewModel matches the text to a parent category, so picking one from the
-    // list, which sets the text, selects that category, and clearing the text makes this a top-level category.
-    private val parentComboBox = AutoCompleteComboBox<String>().apply {
+    // list, which sets the text, selects that category, and clearing the text makes this a top-level category. Typing
+    // filters the list to the paths that contain the text.
+    private val parentComboBox = FilterComboBox().apply {
         maxWidth = Double.MAX_VALUE
         editor.textProperty().addListener { _, _, parentName -> viewModel.onParentNameChange(parentName) }
     }
@@ -180,8 +181,8 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private fun renderParent(state: CategorySettingsUiState) {
         val parentNames = state.parentCategories.loadedOrEmpty.map(categoryPathFormatter::format)
-        if (parentComboBox.items != parentNames) {
-            parentComboBox.items.setAll(parentNames)
+        if (parentComboBox.allItems != parentNames) {
+            parentComboBox.allItems = parentNames
         }
         parentComboBox.editor.setTextIfChanged(state.parentName)
         parentCategoriesProgress.setShown(state.parentCategories is LoadState.Loading)

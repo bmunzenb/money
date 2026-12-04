@@ -3,7 +3,7 @@ package com.munzenberger.money.desktop.transactions
 import com.munzenberger.money.core.transaction.TransactionType
 import com.munzenberger.money.data.api.account.Account
 import com.munzenberger.money.desktop.accounts.AccountConverter
-import com.munzenberger.money.desktop.components.AutoCompleteComboBox
+import com.munzenberger.money.desktop.components.FilterComboBox
 import com.munzenberger.money.desktop.components.DateConverter
 import com.munzenberger.money.desktop.components.FormFooter
 import com.munzenberger.money.desktop.components.FormGrid
@@ -102,8 +102,9 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     }
 
     // Holds the payees' names, so the user can pick an existing payee or type a new one. The ViewModel matches the text
-    // to an existing payee, so picking one from the list, which sets the text, selects that payee.
-    private val payeeComboBox = AutoCompleteComboBox<String>().apply {
+    // to an existing payee, so picking one from the list, which sets the text, selects that payee. Typing filters the
+    // list to the payees whose names contain the text.
+    private val payeeComboBox = FilterComboBox().apply {
         maxWidth = Double.MAX_VALUE
         editor.textProperty().addListener { _, _, payeeName -> viewModel.onPayeeNameChange(payeeName) }
     }
@@ -113,8 +114,8 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     // Holds the categories' and transfer accounts' text, so the user can pick one or type a new category's name. The
     // ViewModel matches the text to a category, so picking one from the list, which sets the text, selects that
     // category. It edits the only entry, and is read-only when the transaction is split, so the text render sets for a
-    // split changes nothing.
-    private val categoryComboBox = AutoCompleteComboBox<String>().apply {
+    // split changes nothing. Typing filters the list to the categories whose text contains it.
+    private val categoryComboBox = FilterComboBox().apply {
         maxWidth = Double.MAX_VALUE
         promptText = strings.getString("required_prompt")
         editor.textProperty().addListener { _, _, categoryText ->
@@ -300,8 +301,8 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
 
     private fun renderCategory(state: TransactionDetailsUiState) {
         val categoryTexts = state.categories.loadedOrEmpty.map(categoryFormatter::format)
-        if (categoryComboBox.items != categoryTexts) {
-            categoryComboBox.items.setAll(categoryTexts)
+        if (categoryComboBox.allItems != categoryTexts) {
+            categoryComboBox.allItems = categoryTexts
         }
 
         // A split's categories are changed in its entries, so the field only says it's split.
@@ -341,8 +342,8 @@ class TransactionDetailsScreen(scope: ScreenScope, route: Route.TransactionFormR
     // The field can still take a new payee's name while the existing payees load, or if they fail to.
     private fun renderPayee(state: TransactionDetailsUiState) {
         val payeeNames = state.payees.loadedOrEmpty.map { it.name }
-        if (payeeComboBox.items != payeeNames) {
-            payeeComboBox.items.setAll(payeeNames)
+        if (payeeComboBox.allItems != payeeNames) {
+            payeeComboBox.allItems = payeeNames
         }
         payeeComboBox.editor.setTextIfChanged(state.payeeName)
         payeesProgress.setShown(state.payees is LoadState.Loading)

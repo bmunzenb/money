@@ -1,7 +1,7 @@
 package com.munzenberger.money.desktop.accounts
 
 import com.munzenberger.money.data.api.account.AccountType
-import com.munzenberger.money.desktop.components.AutoCompleteComboBox
+import com.munzenberger.money.desktop.components.FilterComboBox
 import com.munzenberger.money.desktop.components.FormFooter
 import com.munzenberger.money.desktop.components.FormGrid
 import com.munzenberger.money.desktop.components.LoadStateContainer
@@ -58,8 +58,9 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
     private val accountTypeError = errorLabel()
 
     // Holds the banks' names, so the user can pick an existing bank or type a new one. The ViewModel matches the text
-    // to an existing bank, so picking one from the list, which sets the text, selects that bank.
-    private val bankComboBox = AutoCompleteComboBox<String>().apply {
+    // to an existing bank, so picking one from the list, which sets the text, selects that bank. Typing filters the
+    // list to the banks whose names contain the text.
+    private val bankComboBox = FilterComboBox().apply {
         maxWidth = Double.MAX_VALUE
         editor.textProperty().addListener { _, _, bankName -> viewModel.onBankNameChange(bankName) }
     }
@@ -218,8 +219,8 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
     // The field can still take a new bank's name while the existing banks load, or if they fail to.
     private fun renderBank(state: AccountSettingsUiState) {
         val bankNames = state.banks.loadedOrEmpty.map { it.name }
-        if (bankComboBox.items != bankNames) {
-            bankComboBox.items.setAll(bankNames)
+        if (bankComboBox.allItems != bankNames) {
+            bankComboBox.allItems = bankNames
         }
         bankComboBox.editor.setTextIfChanged(state.bankName)
         banksProgress.setShown(state.banks is LoadState.Loading)
