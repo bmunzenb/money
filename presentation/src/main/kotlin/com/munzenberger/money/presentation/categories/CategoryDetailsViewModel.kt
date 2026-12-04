@@ -3,6 +3,7 @@ package com.munzenberger.money.presentation.categories
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.GetCategoryPathUseCase
+import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -21,6 +22,7 @@ class CategoryDetailsViewModel(
     private val route: Route.CategoryDetails,
     repositoryController: MoneyRepositoryController,
     getCategoryPath: GetCategoryPathUseCase,
+    getCategoryRegister: GetCategoryRegisterUseCase,
     private val navigator: Navigator,
 ) : ViewModel() {
 
@@ -33,13 +35,28 @@ class CategoryDetailsViewModel(
         .flow { repository -> getCategoryPath(repository, route.categoryId).toLoadStates() }
         .onStart { emit(LoadState.Loading) }
 
+    // Loading until the first entries arrive, like the category. The use case follows includeSubcategories itself, so
+    // a change refilters the entries it's already read rather than reading them again.
+    private val register = repositoryController
+        .flow { repository ->
+            getCategoryRegister(repository, route.categoryId, includeSubcategories).toLoadStates()
+        }
+        .onStart { emit(LoadState.Loading) }
+
     /**
      * Follows the path to the route's category in the open repository, and stays loading while none is open. It
      * starts loading again when another repository opens. A missing category, such as one removed while its details
      * are open, fails like a failed read.
+     *
+     * The register follows the category's register entries in the same way, including those in its subcategories
+     * while includeSubcategories is true. A missing category's register has no entries.
      */
-    val state: StateFlow<CategoryDetailsUiState> = combine(category, includeSubcategories) { category, include ->
-        CategoryDetailsUiState(category = category, includeSubcategories = include)
+    val state: StateFlow<CategoryDetailsUiState> = combine(
+        category,
+        register,
+        includeSubcategories,
+    ) { category, register, include ->
+        CategoryDetailsUiState(category = category, register = register, includeSubcategories = include)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(),
