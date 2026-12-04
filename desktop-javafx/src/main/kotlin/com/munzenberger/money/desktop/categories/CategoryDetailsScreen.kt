@@ -13,13 +13,17 @@ import com.munzenberger.money.presentation.state.LoadState
 import javafx.geometry.Insets
 import javafx.geometry.Pos
 import javafx.scene.control.Button
+import javafx.scene.control.CheckBox
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
-/** A category's details, headed by the category's full path, with a button to see the category's settings. */
+/**
+ * A category's details, headed by the category's full path, with a checkbox to choose whether to include the entries
+ * in its subcategories and a button to see the category's settings.
+ */
 class CategoryDetailsScreen(
     scope: ScreenScope,
     route: Route.CategoryDetails,
@@ -38,6 +42,11 @@ class CategoryDetailsScreen(
         alignment = Pos.CENTER_LEFT
     }
 
+    private val includeSubcategoriesCheckBox =
+        CheckBox(strings.getString("category_include_subcategories_label")).apply {
+            selectedProperty().addListener { _, _, include -> viewModel.onIncludeSubcategoriesChange(include) }
+        }
+
     private val categorySettingsButton = Button(strings.getString("category_settings_button_title")).apply {
         isDisable = true
         setOnAction { viewModel.onCategorySettingsClick() }
@@ -48,7 +57,7 @@ class CategoryDetailsScreen(
 
     private val controls = HBox(Spacing.CONTROL_SPACING).apply {
         alignment = Pos.CENTER_LEFT
-        children.setAll(spacer, categorySettingsButton)
+        children.setAll(includeSubcategoriesCheckBox, spacer, categorySettingsButton)
     }
 
     init {
@@ -65,6 +74,7 @@ class CategoryDetailsScreen(
         }
         header.children.setAll(headerContent)
 
+        includeSubcategoriesCheckBox.isSelected = state.includeSubcategories
         categorySettingsButton.isDisable = !state.canOpenCategorySettings
     }
 }

@@ -7,10 +7,13 @@ import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.toLoadStates
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** A category's details, shown at [route]. */
@@ -21,19 +24,31 @@ class CategoryDetailsViewModel(
     private val navigator: Navigator,
 ) : ViewModel() {
 
+    /** Whether the category's register includes the entries in its subcategories. */
+    private val includeSubcategories = MutableStateFlow(true)
+
+    // Loading until the first path arrives, so the state follows includeSubcategories while no repository is open,
+    // since combine waits for all of its flows to emit.
+    private val category = repositoryController
+        .flow { repository -> getCategoryPath(repository, route.categoryId).toLoadStates() }
+        .onStart { emit(LoadState.Loading) }
+
     /**
      * Follows the path to the route's category in the open repository, and stays loading while none is open. It
      * starts loading again when another repository opens. A missing category, such as one removed while its details
      * are open, fails like a failed read.
      */
-    val state: StateFlow<CategoryDetailsUiState> = repositoryController
-        .flow { repository -> getCategoryPath(repository, route.categoryId).toLoadStates() }
-        .map { CategoryDetailsUiState(category = it) }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(),
-            initialValue = CategoryDetailsUiState(),
-        )
+    val state: StateFlow<CategoryDetailsUiState> = combine(category, includeSubcategories) { category, include ->
+        CategoryDetailsUiState(category = category, includeSubcategories = include)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(),
+        initialValue = CategoryDetailsUiState(includeSubcategories = includeSubcategories.value),
+    )
+
+    fun onIncludeSubcategoriesChange(includeSubcategories: Boolean) {
+        this.includeSubcategories.value = includeSubcategories
+    }
 
     fun onCategorySettingsClick() {
         if (!state.value.canOpenCategorySettings) return

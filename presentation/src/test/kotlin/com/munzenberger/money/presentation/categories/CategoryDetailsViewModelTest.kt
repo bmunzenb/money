@@ -134,6 +134,51 @@ class CategoryDetailsViewModelTest {
     }
 
     @Test
+    fun `state includes subcategories by default`() = runTest {
+        viewModel().state.test {
+            runCurrent()
+            assertTrue(expectMostRecentItem().includeSubcategories)
+        }
+    }
+
+    @Test
+    fun `onIncludeSubcategoriesChange updates the state while no repository is open`() = runTest {
+        val viewModel = viewModel(connect = false)
+
+        viewModel.state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            viewModel.onIncludeSubcategoriesChange(false)
+
+            assertEquals(CategoryDetailsUiState(includeSubcategories = false), awaitItem())
+        }
+    }
+
+    @Test
+    fun `onIncludeSubcategoriesChange updates the state and keeps the loaded category`() = runTest {
+        every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            viewModel.onIncludeSubcategoriesChange(false)
+            assertEquals(
+                CategoryDetailsUiState(category = LoadState.Loaded(path), includeSubcategories = false),
+                awaitItem(),
+            )
+
+            viewModel.onIncludeSubcategoriesChange(true)
+            assertEquals(
+                CategoryDetailsUiState(category = LoadState.Loaded(path), includeSubcategories = true),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
     fun `onCategorySettingsClick pushes the category settings route for the route's category`() = runTest {
         every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
         navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
