@@ -18,6 +18,9 @@ import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.preferences.InMemoryPreferences
+import com.munzenberger.money.presentation.preferences.UserPreferences
+import com.munzenberger.money.presentation.preferences.forCategory
 import com.munzenberger.money.presentation.state.LoadState
 import io.mockk.every
 import io.mockk.mockk
@@ -68,6 +71,8 @@ class CategoryDetailsViewModelTest {
         every { this@mockk(any(), any(), any()) } returns emptyFlow()
     }
     private val navigator = Navigator()
+    private val preferencesNode = InMemoryPreferences()
+    private val preferences = UserPreferences(preferencesNode)
 
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
     private val food = Category(name = "Food", type = expense)
@@ -86,6 +91,7 @@ class CategoryDetailsViewModelTest {
             getCategoryPath,
             getCategoryRegister,
             navigator,
+            preferences,
         )
     }
 
@@ -251,6 +257,53 @@ class CategoryDetailsViewModelTest {
             runCurrent()
             assertTrue(expectMostRecentItem().includeSubcategories)
         }
+    }
+
+    @Test
+    fun `state starts with the category's saved choice of including subcategories`() = runTest {
+        preferences.forCategory(category.id).registerIncludesSubcategories = false
+        every { getCategoryRegister(repository, category.id, any()) } answers {
+            thirdArg<Flow<Boolean>>().map { include ->
+                assertFalse(include)
+                Result.success(listOf(groceries))
+            }
+        }
+
+        viewModel().state.test {
+            assertFalse(awaitItem().includeSubcategories)
+            runCurrent()
+            assertEquals(LoadState.Loaded(listOf(groceries)), expectMostRecentItem().register)
+        }
+    }
+
+    @Test
+    fun `state ignores the choice saved for another category`() = runTest {
+        preferences.forCategory(subcategory.id).registerIncludesSubcategories = false
+
+        viewModel(connect = false).state.test {
+            assertTrue(awaitItem().includeSubcategories)
+        }
+    }
+
+    @Test
+    fun `onIncludeSubcategoriesChange saves the choice for the route's category`() = runTest {
+        val viewModel = viewModel(connect = false)
+
+        viewModel.onIncludeSubcategoriesChange(false)
+
+        assertFalse(preferences.forCategory(category.id).registerIncludesSubcategories)
+        assertTrue(preferences.forCategory(subcategory.id).registerIncludesSubcategories)
+
+        viewModel.onIncludeSubcategoriesChange(true)
+
+        assertTrue(preferences.forCategory(category.id).registerIncludesSubcategories)
+    }
+
+    @Test
+    fun `onIncludeSubcategoriesChange doesn't save the choice it already has`() = runTest {
+        viewModel(connect = false).onIncludeSubcategoriesChange(true)
+
+        assertEquals(emptyList(), preferencesNode.node(category.id.value.toString()).keys().toList())
     }
 
     @Test
