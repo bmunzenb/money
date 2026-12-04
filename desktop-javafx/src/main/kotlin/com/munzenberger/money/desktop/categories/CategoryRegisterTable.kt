@@ -10,13 +10,20 @@ import com.munzenberger.money.desktop.components.textColumn
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import javafx.beans.property.ReadOnlyObjectWrapper
+import javafx.collections.FXCollections
+import javafx.collections.transformation.SortedList
+import javafx.css.PseudoClass
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
+import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import kotlinx.datetime.toJavaLocalDate
+import java.time.LocalDate
 
 /**
- * A category register's table of entries, with each entry's date, account, payee and amount. Its amounts keep their
- * signs, with negative amounts in red.
+ * A category register's table of entries, with each entry's date, account, payee and amount, shown in the register's
+ * order until a column is sorted. Sorting keeps applying as the entries change. Its amounts keep their signs, with
+ * negative amounts in red. Entries dated after today are dimmed.
  *
  * The columns stretch to fill the table's width. They start at the same width, so they share it equally. Resizing a
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
@@ -48,16 +55,42 @@ class CategoryRegisterTable(
         setCellFactory { CategoryRegisterAmountCell() }
     }
 
+    // The entries in the register's order. The table shows them through a sorted list bound to its sort order, so new
+    // entries are sorted as they're shown.
+    private val registerEntries = FXCollections.observableArrayList<CategoryRegisterEntry>()
+
     init {
+        items = SortedList(registerEntries).apply {
+            comparatorProperty().bind(this@CategoryRegisterTable.comparatorProperty())
+        }
         columnResizePolicy = CONSTRAINED_RESIZE_POLICY_LAST_COLUMN
         columns.setAll(dateColumn, accountColumn, payeeColumn, amountColumn)
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
+        setRowFactory { CategoryRegisterTableRow() }
+    }
+
+    /** Shows [entries], replacing the ones shown. */
+    fun show(entries: List<CategoryRegisterEntry>) {
+        if (entries != registerEntries) registerEntries.setAll(entries)
     }
 
     private fun column(id: String, titleKey: String, value: (CategoryRegisterEntry) -> String) =
         textColumn(id, titleKey, value)
 
+    // Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is
+    // shown, so a row shown before midnight stays as it is until it's shown again.
+    private class CategoryRegisterTableRow : TableRow<CategoryRegisterEntry>() {
+        override fun updateItem(item: CategoryRegisterEntry?, empty: Boolean) {
+            super.updateItem(item, empty)
+            pseudoClassStateChanged(
+                FUTURE_PSEUDO_CLASS,
+                item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
+            )
+        }
+    }
+
     private companion object {
+        val FUTURE_PSEUDO_CLASS: PseudoClass = PseudoClass.getPseudoClass("future")
         val COLUMN_LAYOUT_KEY = columnLayoutKey("category.register.columns")
     }
 }
