@@ -6,4 +6,8 @@ import com.munzenberger.money.data.api.category.Category
 data class CategoryPath(
     val category: Category,
     val ancestors: List<Category> = emptyList(),
-)
+) {
+    /** The categories on the path, from its top-level category down to [category]. */
+    val categories: List<Category>
+        get() = ancestors + category
+}
