@@ -9,6 +9,7 @@ import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.categories.CategoryDetailsUiState
 import com.munzenberger.money.presentation.categories.CategoryDetailsViewModel
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.state.LoadState
 import javafx.geometry.Insets
 import javafx.geometry.Pos
@@ -18,17 +19,21 @@ import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
 import javafx.scene.layout.VBox
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /**
  * A category's details, headed by the category's full path, with a checkbox to choose whether to include the entries
- * in its subcategories and a button to see the category's settings.
+ * in its subcategories, a button to see the category's settings, and a table of the category's register entries.
  */
 class CategoryDetailsScreen(
     scope: ScreenScope,
     route: Route.CategoryDetails,
-) : VBox(Spacing.CONTROL_SPACING) {
+) : VBox(Spacing.CONTROL_SPACING), KoinComponent {
     private val viewModel: CategoryDetailsViewModel = scope.viewModel { parametersOf(route) }
+
+    private val preferences: UserPreferences by inject()
 
     private val headingProgress = smallProgressIndicator()
 
@@ -60,9 +65,14 @@ class CategoryDetailsScreen(
         children.setAll(includeSubcategoriesCheckBox, spacer, categorySettingsButton)
     }
 
+    // Takes the rest of the screen's height.
+    private val registerTable = CategoryRegisterTable(preferences).apply {
+        setVgrow(this, Priority.ALWAYS)
+    }
+
     init {
         padding = Insets(Spacing.SCREEN_PADDING)
-        children.setAll(header, controls)
+        children.setAll(header, controls, registerTable)
         scope.collect(viewModel.state, ::render)
     }
 
