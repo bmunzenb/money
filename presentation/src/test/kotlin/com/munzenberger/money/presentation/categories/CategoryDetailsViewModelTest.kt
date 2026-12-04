@@ -3,12 +3,18 @@ package com.munzenberger.money.presentation.categories
 import app.cash.turbine.test
 import com.munzenberger.money.core.category.CategoryPath
 import com.munzenberger.money.core.category.GetCategoryPathUseCase
+import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
 import com.munzenberger.money.data.api.EntityNotFoundException
+import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
+import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.data.api.category.CategoryTypeId
+import com.munzenberger.money.data.api.register.CategoryRegisterEntry
+import com.munzenberger.money.data.api.transaction.CategoryEntryId
+import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
@@ -18,14 +24,17 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -53,12 +62,21 @@ class CategoryDetailsViewModelTest {
     private val getCategoryPath = mockk<GetCategoryPathUseCase> {
         every { this@mockk(any(), any()) } returns emptyFlow()
     }
+
+    // Emits nothing unless a test stubs it, so the register stays loading.
+    private val getCategoryRegister = mockk<GetCategoryRegisterUseCase> {
+        every { this@mockk(any(), any(), any()) } returns emptyFlow()
+    }
     private val navigator = Navigator()
 
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
     private val food = Category(name = "Food", type = expense)
     private val category = Category(name = "Groceries", parentId = food.id, type = expense)
+    private val subcategory = Category(name = "Produce", parentId = category.id, type = expense)
     private val path = CategoryPath(category, listOf(food))
+
+    private val groceries = registerEntry(category, listOf("Food"))
+    private val produce = registerEntry(subcategory, listOf("Food", "Groceries"))
 
     private suspend fun viewModel(connect: Boolean = true): CategoryDetailsViewModel {
         if (connect) fixture.connect(repository)
@@ -66,6 +84,7 @@ class CategoryDetailsViewModelTest {
             Route.CategoryDetails(category.id),
             fixture.controller,
             getCategoryPath,
+            getCategoryRegister,
             navigator,
         )
     }
@@ -79,6 +98,80 @@ class CategoryDetailsViewModelTest {
         }
 
         verify(exactly = 0) { getCategoryPath(any(), any()) }
+        verify(exactly = 0) { getCategoryRegister(any(), any(), any()) }
+    }
+
+    @Test
+    fun `state loads the route's category's register`() = runTest {
+        every { getCategoryRegister(repository, category.id, any()) } returns
+            flowOf(Result.success(listOf(groceries, produce)))
+
+        viewModel().state.test {
+            assertEquals(CategoryDetailsUiState(), awaitItem())
+            assertEquals(CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state follows changes to the category's register`() = runTest {
+        val results = MutableStateFlow(Result.success(listOf(groceries)))
+        every { getCategoryRegister(repository, category.id, any()) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            results.value = Result.success(listOf(groceries, produce))
+
+            assertEquals(CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state's register is an error when it can't be read`() = runTest {
+        every { getCategoryRegister(repository, category.id, any()) } returns
+            flowOf(Result.failure(IllegalStateException("Read failed")))
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(CategoryDetailsUiState(register = LoadState.Error), expectMostRecentItem())
+        }
+    }
+
+    @Test
+    fun `onIncludeSubcategoriesChange is passed on to the register`() = runTest {
+        // Filters like the use case, so the register shows which value it was last given.
+        every { getCategoryRegister(repository, category.id, any()) } answers {
+            thirdArg<Flow<Boolean>>().map { include ->
+                Result.success(if (include) listOf(groceries, produce) else listOf(groceries))
+            }
+        }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertEquals(LoadState.Loaded(listOf(groceries, produce)), expectMostRecentItem().register)
+
+            viewModel.onIncludeSubcategoriesChange(false)
+            runCurrent()
+            assertEquals(
+                CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries)), includeSubcategories = false),
+                expectMostRecentItem(),
+            )
+
+            viewModel.onIncludeSubcategoriesChange(true)
+            runCurrent()
+            assertEquals(
+                CategoryDetailsUiState(
+                    register = LoadState.Loaded(listOf(groceries, produce)),
+                    includeSubcategories = true,
+                ),
+                expectMostRecentItem(),
+            )
+        }
+
+        // The register follows the flow rather than being read again for each value.
+        verify(exactly = 1) { getCategoryRegister(repository, category.id, any()) }
     }
 
     @Test
@@ -228,4 +321,18 @@ class CategoryDetailsViewModelTest {
 
         assertEquals(listOf(Route.CategoryDetails(category.id)), navigator.backStack.value)
     }
+
+    private fun registerEntry(category: Category, ancestorCategoryNames: List<String>) = CategoryRegisterEntry(
+        transactionId = TransactionId(),
+        accountId = AccountId(),
+        accountName = "Checking",
+        date = LocalDate(2026, 5, 1),
+        payeeId = null,
+        payeeName = null,
+        categoryEntryId = CategoryEntryId(),
+        categoryId = category.id,
+        categoryName = category.name,
+        ancestorCategoryNames = ancestorCategoryNames,
+        amount = Money(-25),
+    )
 }
