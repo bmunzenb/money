@@ -60,7 +60,7 @@ class CategorySettingsViewModelTest {
 
     // Formats a category by the names on its path, separated by " : ".
     private val categoryPathFormatter = CategoryPathFormatter { path ->
-        (path.ancestors + path.category).joinToString(" : ") { it.name }
+        path.categories.joinToString(" : ") { it.name }
     }
 
     private fun viewModel(route: Route.CategoryFormRoute = Route.NewCategory) = CategorySettingsViewModel(

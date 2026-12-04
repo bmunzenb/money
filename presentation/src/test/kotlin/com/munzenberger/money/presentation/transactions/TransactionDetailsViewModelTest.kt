@@ -86,7 +86,7 @@ class TransactionDetailsViewModelTest {
     private val categoryFormatter = TransactionCategoryFormatter { category ->
         when (category) {
             is TransactionCategory.Category ->
-                (category.path.ancestors + category.path.category).joinToString(" : ") { it.name }
+                category.path.categories.joinToString(" : ") { it.name }
             is TransactionCategory.Transfer -> category.account.name
         }
     }

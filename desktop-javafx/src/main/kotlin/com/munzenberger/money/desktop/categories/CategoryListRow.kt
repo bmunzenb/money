@@ -18,7 +18,7 @@ sealed interface CategoryListRow {
  */
 internal fun CategoryGroup.rows(): List<CategoryListRow> {
     val categoryRows = categories.map { path ->
-        CategoryListRow.CategoryRow(path.category, (path.ancestors + path.category).map { it.name })
+        CategoryListRow.CategoryRow(path.category, path.categories.map { it.name })
     }
     return if (this is CategoryGroup.All) categoryRows else listOf(CategoryListRow.GroupRow(this)) + categoryRows
 }

@@ -61,9 +61,7 @@ class CategoryDetailsScreen(
         val headerContent = when (val category = state.category) {
             LoadState.Loading -> headingProgress
             LoadState.Error -> headingError
-            is LoadState.Loaded -> heading.apply {
-                text = categoryPathText(category.value.let { it.ancestors + it.category }.map { it.name })
-            }
+            is LoadState.Loaded -> heading.apply { text = categoryPathText(category.value.categories.map { it.name }) }
         }
         header.children.setAll(headerContent)
 

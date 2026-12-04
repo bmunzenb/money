@@ -90,9 +90,7 @@ class CategorySettingsViewModel(
                 val parentCategories = result.map { categories ->
                     // A category can't be its own parent or under one of its subcategories, so the one being edited
                     // and its subcategories are left out.
-                    categories.filter { path ->
-                        path.category.id != categoryId && path.ancestors.none { it.id == categoryId }
-                    }
+                    categories.filter { path -> path.categories.none { it.id == categoryId } }
                 }.toLoadState()
                 _state.update {
                     it.copy(

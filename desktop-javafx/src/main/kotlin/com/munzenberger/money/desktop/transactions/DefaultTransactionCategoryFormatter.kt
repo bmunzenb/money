@@ -11,7 +11,7 @@ class DefaultTransactionCategoryFormatter : TransactionCategoryFormatter {
     override fun format(category: TransactionCategory): String = when (category) {
         // The full path from the top-level category, so each category's text is distinct at any depth.
         is TransactionCategory.Category ->
-            categoryPathText((category.path.ancestors + category.path.category).map { it.name })
+            categoryPathText(category.path.categories.map { it.name })
         is TransactionCategory.Transfer -> strings.getString("register_transfer_value", category.account.name)
     }
 }
