@@ -19,7 +19,7 @@ import javafx.scene.layout.Region
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
-/** A category's details, headed by the category's name, with a button to see the category's settings. */
+/** A category's details, headed by the category's full path, with a button to see the category's settings. */
 class CategoryDetailsScreen(
     scope: ScreenScope,
     route: Route.CategoryDetails,
@@ -32,8 +32,8 @@ class CategoryDetailsScreen(
 
     private val headingError = errorLabel(strings.getString("category_load_error_message"))
 
-    // Holds the progress indicator while the category loads, its name once it has, or the error message if it can't
-    // be loaded or no longer exists.
+    // Holds the progress indicator while the category loads, its full path once it has, or the error message if it
+    // can't be loaded or no longer exists.
     private val header = HBox().apply {
         alignment = Pos.CENTER_LEFT
     }
@@ -61,7 +61,9 @@ class CategoryDetailsScreen(
         val headerContent = when (val category = state.category) {
             LoadState.Loading -> headingProgress
             LoadState.Error -> headingError
-            is LoadState.Loaded -> heading.apply { text = category.value.name }
+            is LoadState.Loaded -> heading.apply {
+                text = categoryPathText(category.value.let { it.ancestors + it.category }.map { it.name })
+            }
         }
         header.children.setAll(headerContent)
 

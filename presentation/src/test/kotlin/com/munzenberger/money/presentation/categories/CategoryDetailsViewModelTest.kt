@@ -1,7 +1,8 @@
 package com.munzenberger.money.presentation.categories
 
 import app.cash.turbine.test
-import com.munzenberger.money.core.category.GetCategoryUseCase
+import com.munzenberger.money.core.category.CategoryPath
+import com.munzenberger.money.core.category.GetCategoryPathUseCase
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.category.Category
@@ -49,17 +50,24 @@ class CategoryDetailsViewModelTest {
     private val repository = mockk<MoneyRepository>(relaxUnitFun = true)
 
     // Emits nothing unless a test stubs it, so the category stays loading.
-    private val getCategory = mockk<GetCategoryUseCase> {
+    private val getCategoryPath = mockk<GetCategoryPathUseCase> {
         every { this@mockk(any(), any()) } returns emptyFlow()
     }
     private val navigator = Navigator()
 
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
-    private val category = Category(name = "Groceries", type = expense)
+    private val food = Category(name = "Food", type = expense)
+    private val category = Category(name = "Groceries", parentId = food.id, type = expense)
+    private val path = CategoryPath(category, listOf(food))
 
     private suspend fun viewModel(connect: Boolean = true): CategoryDetailsViewModel {
         if (connect) fixture.connect(repository)
-        return CategoryDetailsViewModel(Route.CategoryDetails(category.id), fixture.controller, getCategory, navigator)
+        return CategoryDetailsViewModel(
+            Route.CategoryDetails(category.id),
+            fixture.controller,
+            getCategoryPath,
+            navigator,
+        )
     }
 
     @Test
@@ -70,29 +78,29 @@ class CategoryDetailsViewModelTest {
             expectNoEvents()
         }
 
-        verify(exactly = 0) { getCategory(any(), any()) }
+        verify(exactly = 0) { getCategoryPath(any(), any()) }
     }
 
     @Test
-    fun `state loads the route's category`() = runTest {
-        every { getCategory(repository, category.id) } returns flowOf(Result.success(category))
+    fun `state loads the path to the route's category`() = runTest {
+        every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
 
         viewModel().state.test {
             assertEquals(CategoryDetailsUiState(), awaitItem())
-            assertEquals(CategoryDetailsUiState(category = LoadState.Loaded(category)), awaitItem())
+            assertEquals(CategoryDetailsUiState(category = LoadState.Loaded(path)), awaitItem())
         }
     }
 
     @Test
-    fun `state follows changes to the category`() = runTest {
-        val results = MutableStateFlow(Result.success(category))
-        every { getCategory(repository, category.id) } returns results
+    fun `state follows changes to the category's path`() = runTest {
+        val results = MutableStateFlow(Result.success(path))
+        every { getCategoryPath(repository, category.id) } returns results
 
         viewModel().state.test {
             runCurrent()
             expectMostRecentItem()
 
-            val renamed = category.copy(name = "Food")
+            val renamed = path.copy(ancestors = listOf(food.copy(name = "Household")))
             results.value = Result.success(renamed)
 
             assertEquals(CategoryDetailsUiState(category = LoadState.Loaded(renamed)), awaitItem())
@@ -101,7 +109,7 @@ class CategoryDetailsViewModelTest {
 
     @Test
     fun `state is an error when there's no such category`() = runTest {
-        every { getCategory(repository, category.id) } returns
+        every { getCategoryPath(repository, category.id) } returns
             flowOf(Result.failure(EntityNotFoundException("No category")))
 
         viewModel().state.test {
@@ -112,8 +120,8 @@ class CategoryDetailsViewModelTest {
 
     @Test
     fun `state is an error when the category is removed`() = runTest {
-        val results = MutableStateFlow(Result.success(category))
-        every { getCategory(repository, category.id) } returns results
+        val results = MutableStateFlow(Result.success(path))
+        every { getCategoryPath(repository, category.id) } returns results
 
         viewModel().state.test {
             runCurrent()
@@ -127,7 +135,7 @@ class CategoryDetailsViewModelTest {
 
     @Test
     fun `onCategorySettingsClick pushes the category settings route for the route's category`() = runTest {
-        every { getCategory(repository, category.id) } returns flowOf(Result.success(category))
+        every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
         navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
         val viewModel = viewModel()
 
@@ -161,7 +169,7 @@ class CategoryDetailsViewModelTest {
 
     @Test
     fun `onCategorySettingsClick does nothing when the category can't be loaded`() = runTest {
-        every { getCategory(repository, category.id) } returns
+        every { getCategoryPath(repository, category.id) } returns
             flowOf(Result.failure(EntityNotFoundException("No category")))
         navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
         val viewModel = viewModel()

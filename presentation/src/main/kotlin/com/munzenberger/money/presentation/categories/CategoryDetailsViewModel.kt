@@ -2,7 +2,7 @@ package com.munzenberger.money.presentation.categories
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.munzenberger.money.core.category.GetCategoryUseCase
+import com.munzenberger.money.core.category.GetCategoryPathUseCase
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -17,17 +17,17 @@ import kotlinx.coroutines.flow.stateIn
 class CategoryDetailsViewModel(
     private val route: Route.CategoryDetails,
     repositoryController: MoneyRepositoryController,
-    getCategory: GetCategoryUseCase,
+    getCategoryPath: GetCategoryPathUseCase,
     private val navigator: Navigator,
 ) : ViewModel() {
 
     /**
-     * Follows the route's category in the open repository, and stays loading while none is open. It starts loading
-     * again when another repository opens. A missing category, such as one removed while its details are open, fails
-     * like a failed read.
+     * Follows the path to the route's category in the open repository, and stays loading while none is open. It
+     * starts loading again when another repository opens. A missing category, such as one removed while its details
+     * are open, fails like a failed read.
      */
     val state: StateFlow<CategoryDetailsUiState> = repositoryController
-        .flow { repository -> getCategory(repository, route.categoryId).toLoadStates() }
+        .flow { repository -> getCategoryPath(repository, route.categoryId).toLoadStates() }
         .map { CategoryDetailsUiState(category = it) }
         .stateIn(
             scope = viewModelScope,
