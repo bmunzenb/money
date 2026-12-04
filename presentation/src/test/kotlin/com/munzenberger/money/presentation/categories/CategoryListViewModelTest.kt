@@ -3,7 +3,7 @@ package com.munzenberger.money.presentation.categories
 import app.cash.turbine.test
 import com.munzenberger.money.core.category.CategoryGroup
 import com.munzenberger.money.core.category.CategoryGrouping
-import com.munzenberger.money.core.category.CategoryNode
+import com.munzenberger.money.core.category.CategoryPath
 import com.munzenberger.money.core.category.GetCategoryGroupsUseCase
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.category.Category
@@ -58,7 +58,7 @@ class CategoryListViewModelTest {
 
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
 
-    private fun node(name: String) = CategoryNode(Category(name = name, type = expense))
+    private fun path(name: String) = CategoryPath(Category(name = name, type = expense))
 
     private fun loaded(groups: List<CategoryGroup>, grouping: CategoryGrouping = CategoryGrouping.None) =
         CategoryListUiState(grouping, LoadState.Loaded(groups))
@@ -133,7 +133,7 @@ class CategoryListViewModelTest {
 
     @Test
     fun `state emits the category groups`() = runTest {
-        val groups = listOf(CategoryGroup.All(listOf(node("Groceries"), node("Rent"))))
+        val groups = listOf(CategoryGroup.All(listOf(path("Groceries"), path("Rent"))))
         every { getCategoryGroups(any(), any()) } returns flowOf(Result.success(groups))
 
         viewModel().state.test {
@@ -144,8 +144,8 @@ class CategoryListViewModelTest {
 
     @Test
     fun `state reflects subsequent emissions of the category groups`() = runTest {
-        val first = listOf(CategoryGroup.All(listOf(node("Groceries"))))
-        val second = listOf(CategoryGroup.All(listOf(node("Groceries"), node("Rent"))))
+        val first = listOf(CategoryGroup.All(listOf(path("Groceries"))))
+        val second = listOf(CategoryGroup.All(listOf(path("Groceries"), path("Rent"))))
         val groupsFlow = MutableStateFlow(Result.success<List<CategoryGroup>>(first))
         every { getCategoryGroups(any(), any()) } returns groupsFlow
 
@@ -172,8 +172,8 @@ class CategoryListViewModelTest {
     @Test
     fun `state switches to the newly connected repository`() = runTest {
         val second = mockk<MoneyRepository>()
-        val firstGroups = listOf(CategoryGroup.All(listOf(node("Groceries"))))
-        val secondGroups = listOf(CategoryGroup.All(listOf(node("Rent"))))
+        val firstGroups = listOf(CategoryGroup.All(listOf(path("Groceries"))))
+        val secondGroups = listOf(CategoryGroup.All(listOf(path("Rent"))))
         every { getCategoryGroups(repository, any()) } returns flowOf(Result.success(firstGroups))
         every { getCategoryGroups(second, any()) } returns flowOf(Result.success(secondGroups))
 
@@ -189,8 +189,8 @@ class CategoryListViewModelTest {
 
     @Test
     fun `onGroupingChange switches to the groups for the new grouping`() = runTest {
-        val all = listOf(CategoryGroup.All(listOf(node("Groceries"))))
-        val byType = listOf(CategoryGroup.ByCategoryType(expense, listOf(node("Groceries"))))
+        val all = listOf(CategoryGroup.All(listOf(path("Groceries"))))
+        val byType = listOf(CategoryGroup.ByCategoryType(expense, listOf(path("Groceries"))))
         every { getCategoryGroups(any(), any()) } answers {
             secondArg<Flow<CategoryGrouping>>().map { grouping ->
                 Result.success(if (grouping == CategoryGrouping.CategoryType) byType else all)
