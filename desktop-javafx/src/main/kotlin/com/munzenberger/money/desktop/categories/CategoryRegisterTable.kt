@@ -21,9 +21,9 @@ import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
 
 /**
- * A category register's table of entries, with each entry's date, account, payee and amount, shown in the register's
- * order until a column is sorted. Sorting keeps applying as the entries change. Its amounts keep their signs, with
- * negative amounts in red. Entries dated after today are dimmed.
+ * A category register's table of entries, with each entry's date, account, payee, category path and amount, shown in
+ * the register's order until a column is sorted. Sorting keeps applying as the entries change. Its amounts keep their
+ * signs, with negative amounts in red. Entries dated after today are dimmed.
  *
  * The columns stretch to fill the table's width. They start at the same width, so they share it equally. Resizing a
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
@@ -45,6 +45,11 @@ class CategoryRegisterTable(
         it.payeeName.orEmpty()
     }
 
+    // The entry's category's full path, which tells a subcategory's entries apart from the category's own.
+    private val categoryColumn = column(id = "category", titleKey = "register_category_column_title") {
+        categoryPathText(it.ancestorCategoryNames + it.categoryName)
+    }
+
     // A right-aligned column of amounts, with negative amounts in red.
     private val amountColumn = TableColumn<CategoryRegisterEntry, Money?>(
         strings.getString("category_register_amount_column_title"),
@@ -64,7 +69,7 @@ class CategoryRegisterTable(
             comparatorProperty().bind(this@CategoryRegisterTable.comparatorProperty())
         }
         columnResizePolicy = CONSTRAINED_RESIZE_POLICY_LAST_COLUMN
-        columns.setAll(dateColumn, accountColumn, payeeColumn, amountColumn)
+        columns.setAll(dateColumn, accountColumn, payeeColumn, categoryColumn, amountColumn)
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
         setRowFactory { CategoryRegisterTableRow() }
     }
