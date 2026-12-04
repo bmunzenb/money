@@ -1,6 +1,6 @@
 package com.munzenberger.money.desktop.transactions
 
-import com.munzenberger.money.desktop.components.AutoCompleteComboBox
+import com.munzenberger.money.desktop.components.FilterComboBox
 import com.munzenberger.money.desktop.components.column
 import com.munzenberger.money.presentation.transactions.TransactionEntryInput
 import javafx.beans.property.ObjectProperty
@@ -60,14 +60,14 @@ internal class TransactionSplitTable(
     // The editing row's entry as it was when editing started, which cancelling puts back; null while none is edited.
     private var entryBeforeEditing: TransactionEntryInput? = null
 
-    // Shared by the rows' combo boxes, so they all list the same categories.
+    // Followed by the rows' combo boxes, so they all list the same categories.
     private val categoryTexts: ObservableList<String> = FXCollections.observableArrayList()
 
-    // Picks a category or transfer account from the list, or takes a new category's typed name, as the form's does. A
-    // row whose category couldn't be saved is shown as an error.
+    // Picks a category or transfer account from the list, filtered by the typed text, or takes a new category's typed
+    // name, as the form's does. A row whose category couldn't be saved is shown as an error.
     private val categoryColumn = entryColumn(id = "category", titleKey = "split_category_column_title").apply {
         setCellFactory {
-            val comboBox = AutoCompleteComboBox<String>().apply { items = categoryTexts }
+            val comboBox = FilterComboBox().apply { followItems(categoryTexts) }
             TransactionSplitFieldCell(
                 table = this@TransactionSplitTable,
                 field = comboBox,
