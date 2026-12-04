@@ -29,3 +29,14 @@ internal fun List<Category>.toTrees(): List<CategoryNode> {
     val cycles = filter { it.id !in visited }.sortedWith(byName).mapNotNull(::node)
     return trees + cycles
 }
+
+/**
+ * The paths to these categories, in the tree order of [toTrees]: each category is followed by its descendants, and the
+ * categories at each level are sorted by name. Each category's ancestors are looked up among these categories, so a
+ * category whose parent isn't among them has no ancestors.
+ */
+internal fun List<Category>.toPaths(): List<CategoryPath> = toTrees().flatMap { it.paths(ancestors = emptyList()) }
+
+// The path to this node's category, under [ancestors], followed by the paths to its descendants, in tree order.
+private fun CategoryNode.paths(ancestors: List<Category>): List<CategoryPath> =
+    listOf(CategoryPath(category, ancestors)) + children.flatMap { it.paths(ancestors + category) }

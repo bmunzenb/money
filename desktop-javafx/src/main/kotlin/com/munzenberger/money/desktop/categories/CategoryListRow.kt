@@ -1,7 +1,6 @@
 package com.munzenberger.money.desktop.categories
 
 import com.munzenberger.money.core.category.CategoryGroup
-import com.munzenberger.money.core.category.CategoryNode
 import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 
@@ -14,18 +13,14 @@ sealed interface CategoryListRow {
 }
 
 /**
- * A group's rows: its group row, then its categories' rows, each category followed by its subcategories'. The all
- * categories group has only its categories' rows.
+ * A group's rows: its group row, then its categories' rows, each category followed by its subcategories' in the group.
+ * The all categories group has only its categories' rows.
  */
 internal fun CategoryGroup.rows(): List<CategoryListRow> {
-    val categoryRows = categories.flatMap { it.rows(ancestorNames = emptyList()) }
+    val categoryRows = categories.map { path ->
+        CategoryListRow.CategoryRow(path.category, (path.ancestors + path.category).map { it.name })
+    }
     return if (this is CategoryGroup.All) categoryRows else listOf(CategoryListRow.GroupRow(this)) + categoryRows
-}
-
-// The node's row, then its children's rows, each with the names of its path.
-private fun CategoryNode.rows(ancestorNames: List<String>): List<CategoryListRow> {
-    val names = ancestorNames + category.name
-    return listOf(CategoryListRow.CategoryRow(category, names)) + children.flatMap { it.rows(names) }
 }
 
 /**

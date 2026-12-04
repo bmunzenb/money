@@ -37,7 +37,7 @@ class GetCategoryGroupsUseCaseTest {
 
     private val getCategoryGroups = GetCategoryGroupsUseCase()
 
-    private fun node(category: Category, vararg children: CategoryNode) = CategoryNode(category, children.toList())
+    private fun path(category: Category, vararg ancestors: Category) = CategoryPath(category, ancestors.toList())
 
     @Test
     fun `None groups all categories in tree order`() = runTest {
@@ -47,13 +47,12 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.All(
                             listOf(
-                                node(groceries),
-                                node(salary, node(bonus)),
-                                node(
-                                    utilities,
-                                    node(electric),
-                                    node(water),
-                                ),
+                                path(groceries),
+                                path(salary),
+                                path(bonus, salary),
+                                path(utilities),
+                                path(electric, utilities),
+                                path(water, utilities),
                             )
                         )
                     )
@@ -71,17 +70,15 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.ByCategoryType(
                             income,
-                            listOf(node(salary, node(bonus))),
+                            listOf(path(salary), path(bonus, salary)),
                         ),
                         CategoryGroup.ByCategoryType(
                             expense,
                             listOf(
-                                node(groceries),
-                                node(
-                                    utilities,
-                                    node(electric),
-                                    node(water),
-                                ),
+                                path(groceries),
+                                path(utilities),
+                                path(electric, utilities),
+                                path(water, utilities),
                             ),
                         ),
                     )
@@ -92,7 +89,7 @@ class GetCategoryGroupsUseCaseTest {
     }
 
     @Test
-    fun `grandchildren are children of their parent`() = runTest {
+    fun `grandchildren follow their parent, under all their ancestors`() = runTest {
         val meters = Category(name = "Meters", parentId = water.id, type = expense)
         categories.value = listOf(meters, water, electric, utilities)
 
@@ -102,11 +99,10 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.All(
                             listOf(
-                                node(
-                                    utilities,
-                                    node(electric),
-                                    node(water, node(meters)),
-                                ),
+                                path(utilities),
+                                path(electric, utilities),
+                                path(water, utilities),
+                                path(meters, utilities, water),
                             )
                         )
                     )
@@ -117,10 +113,11 @@ class GetCategoryGroupsUseCaseTest {
     }
 
     @Test
-    fun `category whose parent isn't in its group is at the top level`() = runTest {
-        val refund = Category(name = "Refund", parentId = groceries.id, type = income)
-        val orphan = Category(name = "Orphan", parentId = CategoryId(), type = expense)
-        categories.value = listOf(refund, groceries, orphan, salary)
+    fun `category whose parent is in another group keeps its full path`() = runTest {
+        val household = Category(name = "Household", type = expense)
+        val rent = Category(name = "Rent", parentId = household.id, type = income)
+        val deposit = Category(name = "Deposit", parentId = rent.id, type = expense)
+        categories.value = listOf(rent, salary, deposit, household)
 
         getCategoryGroups(repository, flowOf(CategoryGrouping.CategoryType)).test {
             assertEquals(
@@ -128,11 +125,35 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.ByCategoryType(
                             income,
-                            listOf(node(refund), node(salary)),
+                            listOf(path(rent, household), path(salary)),
                         ),
                         CategoryGroup.ByCategoryType(
                             expense,
-                            listOf(node(groceries), node(orphan)),
+                            listOf(path(household), path(deposit, household, rent)),
+                        ),
+                    )
+                ),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
+    fun `category whose parent isn't in the repository has no ancestors`() = runTest {
+        val orphan = Category(name = "Orphan", parentId = CategoryId(), type = expense)
+        categories.value = listOf(groceries, orphan, salary)
+
+        getCategoryGroups(repository, flowOf(CategoryGrouping.CategoryType)).test {
+            assertEquals(
+                Result.success(
+                    listOf(
+                        CategoryGroup.ByCategoryType(
+                            income,
+                            listOf(path(salary)),
+                        ),
+                        CategoryGroup.ByCategoryType(
+                            expense,
+                            listOf(path(groceries), path(orphan)),
                         ),
                     )
                 ),
@@ -154,8 +175,9 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.All(
                             listOf(
-                                node(groceries),
-                                node(cycleFirst, node(second)),
+                                path(groceries),
+                                path(cycleFirst),
+                                path(second, cycleFirst),
                             )
                         )
                     )
@@ -196,7 +218,7 @@ class GetCategoryGroupsUseCaseTest {
                     listOf(
                         CategoryGroup.ByCategoryType(
                             income,
-                            listOf(node(salary, node(bonus))),
+                            listOf(path(salary), path(bonus, salary)),
                         )
                     )
                 ),

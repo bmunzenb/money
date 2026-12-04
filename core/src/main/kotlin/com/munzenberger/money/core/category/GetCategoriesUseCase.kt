@@ -2,7 +2,6 @@ package com.munzenberger.money.core.category
 
 import com.munzenberger.money.core.asResult
 import com.munzenberger.money.data.api.MoneyRepository
-import com.munzenberger.money.data.api.category.Category
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,11 +15,5 @@ import kotlinx.coroutines.flow.map
  */
 class GetCategoriesUseCase {
     operator fun invoke(repository: MoneyRepository): Flow<Result<List<CategoryPath>>> =
-        repository.categories.map { categories ->
-            categories.toTrees().flatMap { it.paths(ancestors = emptyList()) }
-        }.asResult()
+        repository.categories.map { it.toPaths() }.asResult()
 }
-
-/** The path to this node's category, under [ancestors], followed by the paths to its descendants, in tree order. */
-private fun CategoryNode.paths(ancestors: List<Category>): List<CategoryPath> =
-    listOf(CategoryPath(category, ancestors)) + children.flatMap { it.paths(ancestors + category) }
