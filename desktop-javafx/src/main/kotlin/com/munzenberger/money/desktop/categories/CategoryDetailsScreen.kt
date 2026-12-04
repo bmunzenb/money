@@ -1,5 +1,6 @@
 package com.munzenberger.money.desktop.categories
 
+import com.munzenberger.money.desktop.components.AccountBalanceView
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
 import com.munzenberger.money.desktop.components.smallProgressIndicator
@@ -28,7 +29,8 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * A category's details, headed by the category's full path, with a checkbox to choose whether to include the entries
- * in its subcategories, a button to see the category's settings, and a table of the category's register entries.
+ * in its subcategories, a button to see the category's settings, a table of the category's register entries, and the
+ * total of the entries shown below it.
  */
 class CategoryDetailsScreen(
     scope: ScreenScope,
@@ -84,9 +86,15 @@ class CategoryDetailsScreen(
         setVgrow(this, Priority.ALWAYS)
     }
 
+    // Stays at the bottom of the screen, since the table above it takes the rest of the height. Its labels inherit the
+    // bold font.
+    private val registerTotal = AccountBalanceView(strings.getString("category_register_total_label")).apply {
+        styleClass += "total-balance"
+    }
+
     init {
         padding = Insets(Spacing.SCREEN_PADDING)
-        children.setAll(header, controls, registerTable)
+        children.setAll(header, controls, registerTable, registerTotal)
         scope.collect(viewModel.state, ::render)
     }
 
@@ -107,5 +115,7 @@ class CategoryDetailsScreen(
             is LoadState.Loaded -> emptyMessage
         }
         registerTable.show(state.register.loadedOrEmpty)
+
+        registerTotal.render(state.total)
     }
 }

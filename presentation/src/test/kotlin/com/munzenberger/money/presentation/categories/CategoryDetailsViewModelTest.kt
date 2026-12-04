@@ -175,6 +175,25 @@ class CategoryDetailsViewModelTest {
     }
 
     @Test
+    fun `state's total follows the entries shown`() = runTest {
+        every { getCategoryRegister(repository, category.id, any()) } answers {
+            thirdArg<Flow<Boolean>>().map { include ->
+                Result.success(if (include) listOf(groceries, produce) else listOf(groceries))
+            }
+        }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertEquals(LoadState.Loaded(Money(-50)), expectMostRecentItem().total)
+
+            viewModel.onIncludeSubcategoriesChange(false)
+            runCurrent()
+            assertEquals(LoadState.Loaded(Money(-25)), expectMostRecentItem().total)
+        }
+    }
+
+    @Test
     fun `state loads the path to the route's category`() = runTest {
         every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
 
