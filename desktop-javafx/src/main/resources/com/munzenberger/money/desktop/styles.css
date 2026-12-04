@@ -14,12 +14,15 @@
     -fx-alignment: CENTER;
 }
 
-/* The account list's total balance and an account register's balance. Their labels inherit the bold font. */
+/*
+ * The account list's total balance, an account register's balance and a category register's total. Their labels
+ * inherit the bold font.
+ */
 .total-balance {
     -fx-font-weight: bold;
 }
 
-/* Shows a negative balance, subtotal, total balance, or register amount in the error color. */
+/* Shows a negative balance, subtotal, total balance, register total, or register amount in the error color. */
 .balance-amount:negative {
     -fx-text-fill: #c62828;
 }

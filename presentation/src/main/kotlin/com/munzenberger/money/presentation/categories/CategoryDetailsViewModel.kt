@@ -8,6 +8,8 @@ import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.preferences.UserPreferences
+import com.munzenberger.money.presentation.preferences.forCategory
 import com.munzenberger.money.presentation.state.LoadState
 import com.munzenberger.money.presentation.state.toLoadStates
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,10 +26,17 @@ class CategoryDetailsViewModel(
     getCategoryPath: GetCategoryPathUseCase,
     getCategoryRegister: GetCategoryRegisterUseCase,
     private val navigator: Navigator,
+    preferences: UserPreferences,
 ) : ViewModel() {
 
-    /** Whether the category's register includes the entries in its subcategories. */
-    private val includeSubcategories = MutableStateFlow(true)
+    // Each category keeps its own choice of whether to include its subcategories.
+    private val categoryPreferences = preferences.forCategory(route.categoryId)
+
+    /**
+     * Whether the category's register includes the entries in its subcategories, starting at the choice last made on
+     * the category's register, or true if none was.
+     */
+    private val includeSubcategories = MutableStateFlow(categoryPreferences.registerIncludesSubcategories)
 
     // Loading until the first path arrives, so the state follows includeSubcategories while no repository is open,
     // since combine waits for all of its flows to emit.
@@ -63,8 +72,12 @@ class CategoryDetailsViewModel(
         initialValue = CategoryDetailsUiState(includeSubcategories = includeSubcategories.value),
     )
 
+    // The screen reports the choice it shows from the state, so a choice it already has is ignored rather than saved
+    // again.
     fun onIncludeSubcategoriesChange(includeSubcategories: Boolean) {
+        if (includeSubcategories == this.includeSubcategories.value) return
         this.includeSubcategories.value = includeSubcategories
+        categoryPreferences.registerIncludesSubcategories = includeSubcategories
     }
 
     fun onCategorySettingsClick() {
