@@ -37,9 +37,9 @@ class AccountRegisterViewModel(
     // Each account keeps its own filters.
     private val accountPreferences = preferences.forAccount(route.accountId)
 
-    private val dateFilter = MutableStateFlow(accountPreferences.registerFilters.dateFilter)
+    private val dateFilter = MutableStateFlow(accountPreferences.registerDateFilter)
 
-    private val statusFilter = MutableStateFlow(accountPreferences.registerFilters.statusFilter)
+    private val statusFilter = MutableStateFlow(accountPreferences.registerStatusFilter)
 
     private val pendingDeletion = MutableStateFlow<TransactionId?>(null)
 
@@ -87,17 +87,13 @@ class AccountRegisterViewModel(
     fun onDateFilterChange(dateFilter: RegisterDateFilter) {
         if (dateFilter == this.dateFilter.value) return
         this.dateFilter.value = dateFilter
-        saveFilters()
+        accountPreferences.registerDateFilter = dateFilter
     }
 
     fun onStatusFilterChange(statusFilter: RegisterStatusFilter) {
         if (statusFilter == this.statusFilter.value) return
         this.statusFilter.value = statusFilter
-        saveFilters()
-    }
-
-    private fun saveFilters() {
-        accountPreferences.registerFilters = RegisterFilters(dateFilter.value, statusFilter.value)
+        accountPreferences.registerStatusFilter = statusFilter
     }
 
     fun onAccountSettingsClick() {
