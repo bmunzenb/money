@@ -486,8 +486,8 @@ class AccountRegisterViewModelTest {
 
     @Test
     fun `state starts with the account's saved filters`() = runTest {
-        preferences.forAccount(account.id).registerFilters =
-            RegisterFilters(RegisterDateFilter.CurrentYear, RegisterStatusFilter.UnreconciledTransactions)
+        preferences.forAccount(account.id).registerDateFilter = RegisterDateFilter.CurrentYear
+        preferences.forAccount(account.id).registerStatusFilter = RegisterStatusFilter.UnreconciledTransactions
         every { getAccountRegister(any(), any(), any(), any()) } answers {
             combine(
                 thirdArg<Flow<RegisterDateFilter>>(),
@@ -509,9 +509,21 @@ class AccountRegisterViewModelTest {
     }
 
     @Test
+    fun `state starts with the saved status filter when the saved date filter can't be read`() = runTest {
+        preferencesNode.node(account.id.value.toString()).put("register.date.filter", "\"Removed\"")
+        preferences.forAccount(account.id).registerStatusFilter = RegisterStatusFilter.UnreconciledTransactions
+
+        viewModel(connect = false).state.test {
+            val initial = awaitItem()
+            assertEquals(RegisterDateFilter.AllDates, initial.dateFilter)
+            assertEquals(RegisterStatusFilter.UnreconciledTransactions, initial.statusFilter)
+        }
+    }
+
+    @Test
     fun `state ignores the filters saved for another account`() = runTest {
-        preferences.forAccount(creditCard.id).registerFilters =
-            RegisterFilters(RegisterDateFilter.CurrentYear, RegisterStatusFilter.UnreconciledTransactions)
+        preferences.forAccount(creditCard.id).registerDateFilter = RegisterDateFilter.CurrentYear
+        preferences.forAccount(creditCard.id).registerStatusFilter = RegisterStatusFilter.UnreconciledTransactions
 
         viewModel(connect = false).state.test {
             assertEquals(AccountRegisterUiState(), awaitItem())
@@ -519,29 +531,33 @@ class AccountRegisterViewModelTest {
     }
 
     @Test
-    fun `onDateFilterChange saves the filters for the route's account`() = runTest {
-        preferences.forAccount(account.id).registerFilters =
-            RegisterFilters(statusFilter = RegisterStatusFilter.UnreconciledTransactions)
+    fun `onDateFilterChange saves the date filter for the route's account`() = runTest {
+        preferences.forAccount(account.id).registerStatusFilter = RegisterStatusFilter.UnreconciledTransactions
 
         viewModel(connect = false).onDateFilterChange(RegisterDateFilter.Last12Months)
 
+        assertEquals(RegisterDateFilter.Last12Months, preferences.forAccount(account.id).registerDateFilter)
         assertEquals(
-            RegisterFilters(RegisterDateFilter.Last12Months, RegisterStatusFilter.UnreconciledTransactions),
-            preferences.forAccount(account.id).registerFilters,
+            RegisterStatusFilter.UnreconciledTransactions,
+            preferences.forAccount(account.id).registerStatusFilter,
         )
-        assertEquals(RegisterFilters(), preferences.forAccount(creditCard.id).registerFilters)
+        assertEquals(RegisterDateFilter.AllDates, preferences.forAccount(creditCard.id).registerDateFilter)
     }
 
     @Test
-    fun `onStatusFilterChange saves the filters for the route's account`() = runTest {
-        preferences.forAccount(account.id).registerFilters =
-            RegisterFilters(dateFilter = RegisterDateFilter.CurrentMonth)
+    fun `onStatusFilterChange saves the status filter for the route's account`() = runTest {
+        preferences.forAccount(account.id).registerDateFilter = RegisterDateFilter.CurrentMonth
 
         viewModel(connect = false).onStatusFilterChange(RegisterStatusFilter.UnreconciledTransactions)
 
         assertEquals(
-            RegisterFilters(RegisterDateFilter.CurrentMonth, RegisterStatusFilter.UnreconciledTransactions),
-            preferences.forAccount(account.id).registerFilters,
+            RegisterStatusFilter.UnreconciledTransactions,
+            preferences.forAccount(account.id).registerStatusFilter,
+        )
+        assertEquals(RegisterDateFilter.CurrentMonth, preferences.forAccount(account.id).registerDateFilter)
+        assertEquals(
+            RegisterStatusFilter.AllTransactions,
+            preferences.forAccount(creditCard.id).registerStatusFilter,
         )
     }
 
