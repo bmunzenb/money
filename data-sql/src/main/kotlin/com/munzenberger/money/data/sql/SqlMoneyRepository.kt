@@ -35,7 +35,7 @@ import kotlin.coroutines.CoroutineContext
 private val logger = Logger.getLogger(SqlMoneyRepository::class.java.name)
 
 internal class SqlMoneyRepository private constructor(
-    private val name: String,
+    override val name: String,
     private val driver: SqlDriver,
     private val database: MoneyDatabase,
     private val context: CoroutineContext,
