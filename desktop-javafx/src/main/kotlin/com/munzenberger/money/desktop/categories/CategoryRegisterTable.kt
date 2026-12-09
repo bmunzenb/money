@@ -13,6 +13,8 @@ import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.FXCollections
 import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
+import javafx.scene.control.ContextMenu
+import javafx.scene.control.MenuItem
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
@@ -30,7 +32,8 @@ import java.time.LocalDate
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
  *
- * Double-clicking an entry's row calls [onEntryClick] with the entry.
+ * Double-clicking an entry's row, or choosing to open its transaction from the row's context menu, calls [onEntryClick]
+ * with the entry.
  */
 class CategoryRegisterTable(
     preferences: UserPreferences,
@@ -87,9 +90,17 @@ class CategoryRegisterTable(
         textColumn(id, titleKey, value)
 
     // Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is
-    // shown, so a row shown before midnight stays as it is until it's shown again. Double-clicking a row with an entry
-    // calls onEntryClick.
+    // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
+    // menu and calls onEntryClick on a double click.
     private inner class CategoryRegisterTableRow : TableRow<CategoryRegisterEntry>() {
+        // The row reuses its menu for whichever entry it shows.
+        private val entryContextMenu = ContextMenu(
+            MenuItem(strings.getString("register_transaction_entry_menu_item_title")).apply {
+                styleClass += "default-menu-item"
+                setOnAction { item?.let(onEntryClick) }
+            },
+        )
+
         init {
             setOnMouseClicked { event ->
                 if (event.button == MouseButton.PRIMARY && event.clickCount == 2) {
@@ -104,6 +115,7 @@ class CategoryRegisterTable(
                 FUTURE_PSEUDO_CLASS,
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
+            contextMenu = if (empty || item == null) null else entryContextMenu
         }
     }
 
