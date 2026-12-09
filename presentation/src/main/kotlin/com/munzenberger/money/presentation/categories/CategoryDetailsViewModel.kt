@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.GetCategoryPathUseCase
 import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
+import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -83,5 +84,9 @@ class CategoryDetailsViewModel(
     fun onCategorySettingsClick() {
         if (!state.value.canOpenCategorySettings) return
         navigator.navigate { add(Route.CategorySettings(route.categoryId)) }
+    }
+
+    fun onTransactionClick(transactionId: TransactionId) {
+        navigator.navigate { add(Route.TransactionDetails(transactionId)) }
     }
 }

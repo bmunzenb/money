@@ -394,6 +394,18 @@ class CategoryDetailsViewModelTest {
         assertEquals(listOf(Route.CategoryDetails(category.id)), navigator.backStack.value)
     }
 
+    @Test
+    fun `onTransactionClick pushes the transaction details route for the transaction`() = runTest {
+        navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
+
+        viewModel().onTransactionClick(groceries.transactionId)
+
+        assertEquals(
+            listOf(Route.CategoryDetails(category.id), Route.TransactionDetails(groceries.transactionId)),
+            navigator.backStack.value,
+        )
+    }
+
     private fun registerEntry(category: Category, ancestorCategoryNames: List<String>) = CategoryRegisterEntry(
         transactionId = TransactionId(),
         accountId = AccountId(),

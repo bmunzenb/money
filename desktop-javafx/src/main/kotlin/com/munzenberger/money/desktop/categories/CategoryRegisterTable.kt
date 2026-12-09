@@ -17,6 +17,7 @@ import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import javafx.scene.input.MouseButton
 import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
 
@@ -28,9 +29,12 @@ import java.time.LocalDate
  * The columns stretch to fill the table's width. They start at the same width, so they share it equally. Resizing a
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
+ *
+ * Double-clicking an entry's row calls [onEntryClick] with the entry.
  */
 class CategoryRegisterTable(
     preferences: UserPreferences,
+    private val onEntryClick: (CategoryRegisterEntry) -> Unit,
 ) : TableView<CategoryRegisterEntry>() {
 
     private val dateColumn = dateColumn<CategoryRegisterEntry>(id = "date", titleKey = "register_date_column_title") {
@@ -83,8 +87,17 @@ class CategoryRegisterTable(
         textColumn(id, titleKey, value)
 
     // Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is
-    // shown, so a row shown before midnight stays as it is until it's shown again.
-    private class CategoryRegisterTableRow : TableRow<CategoryRegisterEntry>() {
+    // shown, so a row shown before midnight stays as it is until it's shown again. Double-clicking a row with an entry
+    // calls onEntryClick.
+    private inner class CategoryRegisterTableRow : TableRow<CategoryRegisterEntry>() {
+        init {
+            setOnMouseClicked { event ->
+                if (event.button == MouseButton.PRIMARY && event.clickCount == 2) {
+                    item?.let(onEntryClick)
+                }
+            }
+        }
+
         override fun updateItem(item: CategoryRegisterEntry?, empty: Boolean) {
             super.updateItem(item, empty)
             pseudoClassStateChanged(
