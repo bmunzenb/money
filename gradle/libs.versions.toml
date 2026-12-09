@@ -1,10 +1,10 @@
 [versions]
 androidx-lifecycle = "2.11.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-datetime = "0.8.0"
 kotlinx-serialization = "1.13.0"
-mockk = "1.14.12"
+mockk = "1.14.13"
 turbine = "1.2.1"
 sqldelight = "2.4.1"
 detekt = "2.0.0-alpha.7"
