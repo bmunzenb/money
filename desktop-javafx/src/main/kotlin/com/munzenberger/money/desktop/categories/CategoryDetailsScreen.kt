@@ -30,7 +30,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * A category's details, headed by the category's full path, with a checkbox to choose whether to include the entries
  * in its subcategories, a button to see the category's settings, a table of the category's register entries, and the
- * total of the entries shown below it.
+ * total of the entries shown below it. Double-clicking an entry opens its transaction's details.
  */
 class CategoryDetailsScreen(
     scope: ScreenScope,
@@ -82,7 +82,10 @@ class CategoryDetailsScreen(
     private val emptyMessage = Label(strings.getString("register_empty_message"))
 
     // Takes the rest of the screen's height.
-    private val registerTable = CategoryRegisterTable(preferences).apply {
+    private val registerTable = CategoryRegisterTable(
+        preferences,
+        onEntryClick = { entry -> viewModel.onTransactionClick(entry.transactionId) },
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 
