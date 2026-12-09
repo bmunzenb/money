@@ -9,6 +9,8 @@ import com.munzenberger.money.desktop.toolbar.AppToolbar
 import com.munzenberger.money.presentation.AppUiState
 import com.munzenberger.money.presentation.AppViewModel
 import com.munzenberger.money.presentation.navigation.Navigator
+import javafx.beans.property.ReadOnlyStringProperty
+import javafx.beans.property.ReadOnlyStringWrapper
 import javafx.scene.layout.BorderPane
 import javafx.scene.layout.VBox
 import org.koin.core.component.KoinComponent
@@ -16,7 +18,8 @@ import org.koin.core.component.inject
 
 /**
  * The root of the scene: shows the [NavigationHost] for the back stack below the [AppMenuBar], with the
- * [AppToolbar] above it and the [AppNavigationRail] beside it while a database is open. [scope] is app-lifetime
+ * [AppToolbar] above it and the [AppNavigationRail] beside it while a database is open, and supplies the window's
+ * [title]. [scope] is app-lifetime
  * and holds the [AppViewModel], which navigates as the open repository changes, and the menu bar's, toolbar's
  * and rail's ViewModels.
  */
@@ -36,6 +39,12 @@ class AppScreen(scope: ScreenScope) : BorderPane(), KoinComponent, AutoCloseable
 
     private val navigationRail = AppNavigationRail(scope)
 
+    private val titleProperty = ReadOnlyStringWrapper(strings.getString("app_title"))
+
+    /** The window's title, which names the open database. */
+    val title: ReadOnlyStringProperty
+        get() = titleProperty.readOnlyProperty
+
     init {
         top = header
         center = navigationHost
@@ -45,6 +54,9 @@ class AppScreen(scope: ScreenScope) : BorderPane(), KoinComponent, AutoCloseable
     private fun render(state: AppUiState) {
         header.children.setAll(listOfNotNull(menuBar, toolbar.takeIf { state.isRepositoryConnected }))
         left = if (state.isRepositoryConnected) navigationRail else null
+        titleProperty.value = state.repositoryName
+            ?.let { strings.getString("app_title_with_repository", it) }
+            ?: strings.getString("app_title")
     }
 
     override fun close() {

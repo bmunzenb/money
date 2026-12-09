@@ -41,5 +41,6 @@ class AppViewModel(
 
     private fun uiState(connection: RepositoryConnectionState) = AppUiState(
         isRepositoryConnected = connection is RepositoryConnectionState.Connected,
+        repositoryName = connection.repository?.name,
     )
 }

@@ -63,10 +63,41 @@ class SqlMoneyRepositoryConnectorTest {
     }
 
     @Test
+    fun `new file connector names the repository after the file without its extension`() = runTest {
+        val file = createTempFile()
+
+        val result = NewFileSqlMoneyRepositoryConnector(file).connect()
+
+        assertIs<MoneyRepositoryConnectionResult.Success>(result)
+        result.moneyRepository.use { assertEquals(file.nameWithoutExtension, it.name) }
+    }
+
+    @Test
+    fun `existing file connector names the repository after the file without its extension`() = runTest {
+        val file = createTempFile()
+        val created = NewFileSqlMoneyRepositoryConnector(file).connect()
+        check(created is MoneyRepositoryConnectionResult.Success)
+        created.moneyRepository.close()
+
+        val result = ExistingFileSqlMoneyRepositoryConnector(file).connect()
+
+        assertIs<MoneyRepositoryConnectionResult.Success>(result)
+        result.moneyRepository.use { assertEquals(file.nameWithoutExtension, it.name) }
+    }
+
+    @Test
     fun `in-memory connector returns Ready`() = runTest {
-        val connector = InMemorySqlMoneyRepositoryConnector()
+        val connector = InMemorySqlMoneyRepositoryConnector(name = "Demo")
         val result = connector.connect()
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
+    }
+
+    @Test
+    fun `in-memory connector names the repository with its name`() = runTest {
+        val result = InMemorySqlMoneyRepositoryConnector(name = "Demo").connect()
+
+        assertIs<MoneyRepositoryConnectionResult.Success>(result)
+        result.moneyRepository.use { assertEquals("Demo", it.name) }
     }
 
     private fun execute(file: File, sql: String) {

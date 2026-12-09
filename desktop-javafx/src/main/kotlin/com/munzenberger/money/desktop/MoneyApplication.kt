@@ -32,8 +32,8 @@ class MoneyApplication : Application(), KoinComponent {
 
     override fun start(stage: Stage) {
         this.stage = stage
-        stage.title = strings.getString("app_title")
         appScreen = AppScreen(appScope)
+        stage.titleProperty().bind(appScreen.title)
         stage.scene = Scene(appScreen, DEFAULT_WIDTH, DEFAULT_HEIGHT).apply {
             val styleSheet = MoneyApplication::class.java.getResource("styles.css")
             stylesheets += checkNotNull(styleSheet).toExternalForm()

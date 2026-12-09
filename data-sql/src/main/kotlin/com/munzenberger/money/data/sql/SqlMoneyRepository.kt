@@ -36,6 +36,7 @@ private val logger = Logger.getLogger(SqlMoneyRepository::class.java.name)
 
 internal class SqlMoneyRepository private constructor(
     override val name: String,
+    private val url: String,
     private val driver: SqlDriver,
     private val database: MoneyDatabase,
     private val context: CoroutineContext,
@@ -56,10 +57,11 @@ internal class SqlMoneyRepository private constructor(
 {
     constructor(
         name: String,
+        url: String,
         driver: SqlDriver,
         database: MoneyDatabase = createMoneyDatabase(driver),
         context: CoroutineContext = Dispatchers.IO,
-    ) : this(name, driver, database, context, SqlTableRepositories(database, context))
+    ) : this(name, url, driver, database, context, SqlTableRepositories(database, context))
 
     private val writer: MoneyWriter = object : MoneyWriter,
         AccountWriter by tables.accounts,
@@ -77,7 +79,7 @@ internal class SqlMoneyRepository private constructor(
         }
 
     override fun close() {
-        logger.info("Closing database: $name")
+        logger.info("Closing database: $url")
         driver.close()
     }
 }

@@ -117,7 +117,9 @@ in that entry's scope. That ViewModel opens and closes the dialog (e.g. `onSplit
 
 `MoneyApplication` handles only the stage (title, scene size, stylesheet, saved window bounds); the scene's root
 is `AppScreen` (`desktop-javafx/.../desktop/AppScreen.kt`), which holds the `AppViewModel` and the
-`NavigationHost`, and shows `AppToolbar` and `AppNavigationRail` beside it while a repository is open.
+`NavigationHost`, and shows `AppToolbar` and `AppNavigationRail` beside it while a repository is open. `AppScreen`
+also supplies the window's `title`, which names the open repository, and `MoneyApplication` binds the stage's title
+to it.
 `MoneyApplication` creates `AppScreen` with an app-lifetime `ScreenScope` in `start`, and closes both in `stop`,
 then closes the `MoneyRepositoryController` so the open database is closed on exit. It closes the controller last,
 so `AppViewModel` doesn't navigate to `Welcome` as the database closes.
@@ -125,7 +127,9 @@ so `AppViewModel` doesn't navigate to `Welcome` as the database closes.
 App-wide reactive navigation lives in `AppViewModel` (`presentation/.../presentation/AppViewModel.kt`): in
 `init` it collects `MoneyRepositoryController.connectionState` and does `navigator.navigate { clear(); add(...) }`
 to `AccountList` while a repository is `Connected`, or to `Welcome` otherwise (including while `Connecting`). It
-also exposes `state: StateFlow<AppUiState>` (`isRepositoryConnected`). Put new app-lifetime reactive navigation in
+also exposes `state: StateFlow<AppUiState>` (`isRepositoryConnected`, and `repositoryName`, the open repository's
+`MoneyRepository.name`). That name is for display: the SQL connectors name a file's database after the file without
+its extension, and the in-memory (demo) database takes its name from the app module, which passes a string resource. Put new app-lifetime reactive navigation in
 `AppViewModel`.
 
 ## ViewModels

@@ -19,7 +19,7 @@ interface MoneyRepository : AccountRepository, AccountTypeRepository, StatementR
     PayeeRepository, CategoryEntryRepository, TransactionRepository, TransactionStatusRepository,
     TransferEntryRepository, RegisterRepository, Closeable {
 
-    /** Identifies the open database, such as its connection URL. */
+    /** The database's name, for display, such as its file name without its extension. */
     val name: String
 
     /**

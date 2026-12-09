@@ -40,7 +40,7 @@ class SqlMoneyRepositoryTest {
     private fun createRepository(context: CoroutineDispatcher): SqlMoneyRepository {
         val driver = createTestJdbcDriver()
         MoneyDatabase.Schema.create(driver)
-        return SqlMoneyRepository(name = "test", driver = driver, context = context)
+        return SqlMoneyRepository(name = "test", url = "test", driver = driver, context = context)
     }
 
     @Test
