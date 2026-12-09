@@ -41,7 +41,10 @@ class AppScreen(scope: ScreenScope) : BorderPane(), KoinComponent, AutoCloseable
 
     private val titleProperty = ReadOnlyStringWrapper(strings.getString("app_title"))
 
-    /** The window's title, which names the open database. */
+    /**
+     * The window's title, which names the open database: on its own on macOS, whose menu bar already names the app,
+     * and with the app's name elsewhere.
+     */
     val title: ReadOnlyStringProperty
         get() = titleProperty.readOnlyProperty
 
@@ -54,9 +57,13 @@ class AppScreen(scope: ScreenScope) : BorderPane(), KoinComponent, AutoCloseable
     private fun render(state: AppUiState) {
         header.children.setAll(listOfNotNull(menuBar, toolbar.takeIf { state.isRepositoryConnected }))
         left = if (state.isRepositoryConnected) navigationRail else null
-        titleProperty.value = state.repositoryName
-            ?.let { strings.getString("app_title_with_repository", it) }
-            ?: strings.getString("app_title")
+        titleProperty.value = title(state.repositoryName)
+    }
+
+    private fun title(repositoryName: String?): String = when {
+        repositoryName == null -> strings.getString("app_title")
+        isMacOs -> repositoryName
+        else -> strings.getString("app_title_with_repository", repositoryName)
     }
 
     override fun close() {
