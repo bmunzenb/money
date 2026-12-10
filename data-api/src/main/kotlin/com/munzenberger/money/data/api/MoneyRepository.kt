@@ -19,6 +19,9 @@ interface MoneyRepository : AccountRepository, AccountTypeRepository, StatementR
     PayeeRepository, CategoryEntryRepository, TransactionRepository, TransactionStatusRepository,
     TransferEntryRepository, RegisterRepository, Closeable {
 
+    /** The database's name, for display, such as its file name without its extension. */
+    val name: String
+
     /**
      * Runs [block] in a single database transaction, off the calling thread, and returns its result.
      * The writes in [block] are committed together when it returns, or rolled back together if it

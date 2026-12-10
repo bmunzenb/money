@@ -16,8 +16,12 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private val logger = Logger.getLogger(SqlMoneyRepositoryConnector::class.java.name)
 
-/** Connects to the SQLite database at [url], running its database work in [context]. */
+/**
+ * Connects to the SQLite database at [url], running its database work in [context]. The repository it opens is
+ * named [name], for display.
+ */
 sealed class SqlMoneyRepositoryConnector(
+    protected val name: String,
     protected val url: String,
     private val context: CoroutineContext,
 ) : MoneyRepositoryConnector {
@@ -61,7 +65,7 @@ sealed class SqlMoneyRepositoryConnector(
         // In one transaction, so a failure partway through doesn't leave a partial schema behind.
         database.transaction { MoneyDatabase.Schema.create(driver) }
         logger.info("Created database: $url")
-        return SqlMoneyRepository(url, driver, database)
+        return SqlMoneyRepository(name, url, driver, database)
     }
 
     protected companion object {
@@ -69,36 +73,37 @@ sealed class SqlMoneyRepositoryConnector(
     }
 }
 
-/** Connects to the existing database in [file]. */
+/** Connects to the existing database in [file], naming it after the file, without its extension. */
 class ExistingFileSqlMoneyRepositoryConnector(
     file: File,
     context: CoroutineContext = Dispatchers.IO,
-) : SqlMoneyRepositoryConnector(fileUrl(file), context) {
+) : SqlMoneyRepositoryConnector(file.nameWithoutExtension, fileUrl(file), context) {
 
     override val action = "open"
 
     override fun repository(driver: SqlDriver): SqlMoneyRepository {
-        val repository = SqlMoneyRepository(url, driver)
+        val repository = SqlMoneyRepository(name, url, driver)
         logger.info("Opened database: $url")
         return repository
     }
 }
 
-/** Connects to a new database in [file], creating its schema. */
+/** Connects to a new database in [file], creating its schema, and names it after the file, without its extension. */
 class NewFileSqlMoneyRepositoryConnector(
     file: File,
     context: CoroutineContext = Dispatchers.IO,
-) : SqlMoneyRepositoryConnector(fileUrl(file), context) {
+) : SqlMoneyRepositoryConnector(file.nameWithoutExtension, fileUrl(file), context) {
 
     override val action = "create"
 
     override fun repository(driver: SqlDriver): SqlMoneyRepository = createRepository(driver)
 }
 
-/** Connects to a new, empty in-memory database, which is discarded when it's closed. */
+/** Connects to a new, empty in-memory database named [name], which is discarded when it's closed. */
 class InMemorySqlMoneyRepositoryConnector(
+    name: String,
     context: CoroutineContext = Dispatchers.IO,
-) : SqlMoneyRepositoryConnector(JdbcSqliteDriver.IN_MEMORY, context) {
+) : SqlMoneyRepositoryConnector(name, JdbcSqliteDriver.IN_MEMORY, context) {
 
     override val action = "create"
 

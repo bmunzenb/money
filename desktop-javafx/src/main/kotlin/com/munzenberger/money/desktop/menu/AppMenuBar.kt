@@ -3,6 +3,7 @@ package com.munzenberger.money.desktop.menu
 import com.munzenberger.money.desktop.database.DatabaseErrorAlert
 import com.munzenberger.money.desktop.database.chooseDatabaseFile
 import com.munzenberger.money.desktop.database.chooseNewDatabaseFile
+import com.munzenberger.money.desktop.isMacOs
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.menu.AppMenuBarUiState
@@ -61,9 +62,5 @@ class AppMenuBar(scope: ScreenScope) : MenuBar() {
         openDatabaseMenuItem.isDisable = !state.canOpenDatabase
         closeRepositoryMenuItem.isDisable = !state.canCloseRepository
         errorAlert.render(state.error, scene?.window)
-    }
-
-    private companion object {
-        val isMacOs = System.getProperty("os.name").orEmpty().startsWith("Mac", ignoreCase = true)
     }
 }
