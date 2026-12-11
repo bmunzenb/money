@@ -26,6 +26,20 @@ class PayeeSettingsViewModelTest {
     }
 
     @Test
+    fun `the memo starts blank`() {
+        assertEquals("", viewModel().state.value.memo)
+    }
+
+    @Test
+    fun `onMemoChange updates the memo`() {
+        val viewModel = viewModel()
+
+        viewModel.onMemoChange("Weekly groceries")
+
+        assertEquals("Weekly groceries", viewModel.state.value.memo)
+    }
+
+    @Test
     fun `onBackClick pops the payee form route from the back stack`() {
         navigator.navigate { clear(); add(Route.PayeeList); add(Route.NewPayee) }
 

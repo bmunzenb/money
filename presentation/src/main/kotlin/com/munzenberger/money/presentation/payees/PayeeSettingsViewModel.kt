@@ -25,6 +25,10 @@ class PayeeSettingsViewModel(
         _state.update { it.copy(name = name) }
     }
 
+    fun onMemoChange(memo: String) {
+        _state.update { it.copy(memo = memo) }
+    }
+
     fun onBackClick() {
         navigator.back(from = route)
     }

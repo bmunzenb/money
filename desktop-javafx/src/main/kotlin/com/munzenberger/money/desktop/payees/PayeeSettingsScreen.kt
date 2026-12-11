@@ -9,6 +9,7 @@ import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.payees.PayeeSettingsUiState
 import com.munzenberger.money.presentation.payees.PayeeSettingsViewModel
 import javafx.geometry.Insets
+import javafx.scene.control.TextArea
 import javafx.scene.control.TextField
 import javafx.scene.layout.Priority
 import javafx.scene.layout.VBox
@@ -23,8 +24,15 @@ class PayeeSettingsScreen(scope: ScreenScope, route: Route.PayeeFormRoute) : VBo
         textProperty().addListener { _, _, name -> viewModel.onNameChange(name) }
     }
 
+    private val commentsArea = TextArea().apply {
+        isWrapText = true
+        prefRowCount = COMMENTS_ROW_COUNT
+        textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
+    }
+
     private val fields = FormGrid().apply {
         addField(strings.getString("payee_name_label"), nameField)
+        addField(strings.getString("comments_label"), commentsArea)
     }
 
     init {
@@ -39,9 +47,11 @@ class PayeeSettingsScreen(scope: ScreenScope, route: Route.PayeeFormRoute) : VBo
 
     private fun render(state: PayeeSettingsUiState) {
         nameField.setTextIfChanged(state.name)
+        commentsArea.setTextIfChanged(state.memo)
     }
 
     private companion object {
         const val PREF_WIDTH = 500.0
+        const val COMMENTS_ROW_COUNT = 4
     }
 }
