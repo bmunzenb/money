@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** A category's details, shown at [route]. */
-class CategoryDetailsViewModel(
-    private val route: Route.CategoryDetails,
+class CategoryRegisterViewModel(
+    private val route: Route.CategoryRegister,
     repositoryController: MoneyRepositoryController,
     getCategoryPath: GetCategoryPathUseCase,
     getCategoryRegister: GetCategoryRegisterUseCase,
@@ -61,16 +61,16 @@ class CategoryDetailsViewModel(
      * The register follows the category's register entries in the same way, including those in its subcategories
      * while includeSubcategories is true. A missing category's register has no entries.
      */
-    val state: StateFlow<CategoryDetailsUiState> = combine(
+    val state: StateFlow<CategoryRegisterUiState> = combine(
         category,
         register,
         includeSubcategories,
     ) { category, register, include ->
-        CategoryDetailsUiState(category = category, register = register, includeSubcategories = include)
+        CategoryRegisterUiState(category = category, register = register, includeSubcategories = include)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(),
-        initialValue = CategoryDetailsUiState(includeSubcategories = includeSubcategories.value),
+        initialValue = CategoryRegisterUiState(includeSubcategories = includeSubcategories.value),
     )
 
     // The screen reports the choice it shows from the state, so a choice it already has is ignored rather than saved

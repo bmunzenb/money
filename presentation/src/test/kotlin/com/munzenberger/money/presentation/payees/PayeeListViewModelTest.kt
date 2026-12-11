@@ -131,13 +131,13 @@ class PayeeListViewModelTest {
     }
 
     @Test
-    fun `onPayeeClick pushes the payee details route for the payee`() {
+    fun `onPayeeClick pushes the payee register route for the payee`() {
         navigator.navigate { clear(); add(Route.PayeeList) }
         val payee = Payee(name = "Grocery Store")
 
         viewModel().onPayeeClick(payee)
 
-        assertEquals(listOf(Route.PayeeList, Route.PayeeDetails(payee.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.PayeeList, Route.PayeeRegister(payee.id)), navigator.backStack.value)
     }
 
     @Test

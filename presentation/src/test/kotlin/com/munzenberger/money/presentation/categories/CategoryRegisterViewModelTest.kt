@@ -46,7 +46,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CategoryDetailsViewModelTest {
+class CategoryRegisterViewModelTest {
 
     @BeforeTest
     fun setUp() {
@@ -83,10 +83,10 @@ class CategoryDetailsViewModelTest {
     private val groceries = registerEntry(category, listOf("Food"))
     private val produce = registerEntry(subcategory, listOf("Food", "Groceries"))
 
-    private suspend fun viewModel(connect: Boolean = true): CategoryDetailsViewModel {
+    private suspend fun viewModel(connect: Boolean = true): CategoryRegisterViewModel {
         if (connect) fixture.connect(repository)
-        return CategoryDetailsViewModel(
-            Route.CategoryDetails(category.id),
+        return CategoryRegisterViewModel(
+            Route.CategoryRegister(category.id),
             fixture.controller,
             getCategoryPath,
             getCategoryRegister,
@@ -98,7 +98,7 @@ class CategoryDetailsViewModelTest {
     @Test
     fun `state stays loading while no repository is open`() = runTest {
         viewModel(connect = false).state.test {
-            assertEquals(CategoryDetailsUiState(), awaitItem())
+            assertEquals(CategoryRegisterUiState(), awaitItem())
             runCurrent()
             expectNoEvents()
         }
@@ -113,8 +113,8 @@ class CategoryDetailsViewModelTest {
             flowOf(Result.success(listOf(groceries, produce)))
 
         viewModel().state.test {
-            assertEquals(CategoryDetailsUiState(), awaitItem())
-            assertEquals(CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
+            assertEquals(CategoryRegisterUiState(), awaitItem())
+            assertEquals(CategoryRegisterUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
         }
     }
 
@@ -129,7 +129,7 @@ class CategoryDetailsViewModelTest {
 
             results.value = Result.success(listOf(groceries, produce))
 
-            assertEquals(CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
+            assertEquals(CategoryRegisterUiState(register = LoadState.Loaded(listOf(groceries, produce))), awaitItem())
         }
     }
 
@@ -140,7 +140,7 @@ class CategoryDetailsViewModelTest {
 
         viewModel().state.test {
             runCurrent()
-            assertEquals(CategoryDetailsUiState(register = LoadState.Error), expectMostRecentItem())
+            assertEquals(CategoryRegisterUiState(register = LoadState.Error), expectMostRecentItem())
         }
     }
 
@@ -161,14 +161,14 @@ class CategoryDetailsViewModelTest {
             viewModel.onIncludeSubcategoriesChange(false)
             runCurrent()
             assertEquals(
-                CategoryDetailsUiState(register = LoadState.Loaded(listOf(groceries)), includeSubcategories = false),
+                CategoryRegisterUiState(register = LoadState.Loaded(listOf(groceries)), includeSubcategories = false),
                 expectMostRecentItem(),
             )
 
             viewModel.onIncludeSubcategoriesChange(true)
             runCurrent()
             assertEquals(
-                CategoryDetailsUiState(
+                CategoryRegisterUiState(
                     register = LoadState.Loaded(listOf(groceries, produce)),
                     includeSubcategories = true,
                 ),
@@ -204,8 +204,8 @@ class CategoryDetailsViewModelTest {
         every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
 
         viewModel().state.test {
-            assertEquals(CategoryDetailsUiState(), awaitItem())
-            assertEquals(CategoryDetailsUiState(category = LoadState.Loaded(path)), awaitItem())
+            assertEquals(CategoryRegisterUiState(), awaitItem())
+            assertEquals(CategoryRegisterUiState(category = LoadState.Loaded(path)), awaitItem())
         }
     }
 
@@ -221,7 +221,7 @@ class CategoryDetailsViewModelTest {
             val renamed = path.copy(ancestors = listOf(food.copy(name = "Household")))
             results.value = Result.success(renamed)
 
-            assertEquals(CategoryDetailsUiState(category = LoadState.Loaded(renamed)), awaitItem())
+            assertEquals(CategoryRegisterUiState(category = LoadState.Loaded(renamed)), awaitItem())
         }
     }
 
@@ -232,7 +232,7 @@ class CategoryDetailsViewModelTest {
 
         viewModel().state.test {
             runCurrent()
-            assertEquals(CategoryDetailsUiState(category = LoadState.Error), expectMostRecentItem())
+            assertEquals(CategoryRegisterUiState(category = LoadState.Error), expectMostRecentItem())
         }
     }
 
@@ -247,7 +247,7 @@ class CategoryDetailsViewModelTest {
 
             results.value = Result.failure(EntityNotFoundException("No category"))
 
-            assertEquals(CategoryDetailsUiState(category = LoadState.Error), awaitItem())
+            assertEquals(CategoryRegisterUiState(category = LoadState.Error), awaitItem())
         }
     }
 
@@ -316,7 +316,7 @@ class CategoryDetailsViewModelTest {
 
             viewModel.onIncludeSubcategoriesChange(false)
 
-            assertEquals(CategoryDetailsUiState(includeSubcategories = false), awaitItem())
+            assertEquals(CategoryRegisterUiState(includeSubcategories = false), awaitItem())
         }
     }
 
@@ -331,13 +331,13 @@ class CategoryDetailsViewModelTest {
 
             viewModel.onIncludeSubcategoriesChange(false)
             assertEquals(
-                CategoryDetailsUiState(category = LoadState.Loaded(path), includeSubcategories = false),
+                CategoryRegisterUiState(category = LoadState.Loaded(path), includeSubcategories = false),
                 awaitItem(),
             )
 
             viewModel.onIncludeSubcategoriesChange(true)
             assertEquals(
-                CategoryDetailsUiState(category = LoadState.Loaded(path), includeSubcategories = true),
+                CategoryRegisterUiState(category = LoadState.Loaded(path), includeSubcategories = true),
                 awaitItem(),
             )
         }
@@ -346,7 +346,7 @@ class CategoryDetailsViewModelTest {
     @Test
     fun `onCategorySettingsClick pushes the category settings route for the route's category`() = runTest {
         every { getCategoryPath(repository, category.id) } returns flowOf(Result.success(path))
-        navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -357,14 +357,14 @@ class CategoryDetailsViewModelTest {
         }
 
         assertEquals(
-            listOf(Route.CategoryDetails(category.id), Route.CategorySettings(category.id)),
+            listOf(Route.CategoryRegister(category.id), Route.CategorySettings(category.id)),
             navigator.backStack.value,
         )
     }
 
     @Test
     fun `onCategorySettingsClick does nothing while the category loads`() = runTest {
-        navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -374,14 +374,14 @@ class CategoryDetailsViewModelTest {
             viewModel.onCategorySettingsClick()
         }
 
-        assertEquals(listOf(Route.CategoryDetails(category.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.CategoryRegister(category.id)), navigator.backStack.value)
     }
 
     @Test
     fun `onCategorySettingsClick does nothing when the category can't be loaded`() = runTest {
         every { getCategoryPath(repository, category.id) } returns
             flowOf(Result.failure(EntityNotFoundException("No category")))
-        navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -391,17 +391,17 @@ class CategoryDetailsViewModelTest {
             viewModel.onCategorySettingsClick()
         }
 
-        assertEquals(listOf(Route.CategoryDetails(category.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.CategoryRegister(category.id)), navigator.backStack.value)
     }
 
     @Test
     fun `onTransactionClick pushes the transaction details route for the transaction`() = runTest {
-        navigator.navigate { clear(); add(Route.CategoryDetails(category.id)) }
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
 
         viewModel().onTransactionClick(groceries.transactionId)
 
         assertEquals(
-            listOf(Route.CategoryDetails(category.id), Route.TransactionDetails(groceries.transactionId)),
+            listOf(Route.CategoryRegister(category.id), Route.TransactionDetails(groceries.transactionId)),
             navigator.backStack.value,
         )
     }

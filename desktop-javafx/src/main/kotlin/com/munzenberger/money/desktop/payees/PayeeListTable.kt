@@ -76,7 +76,7 @@ class PayeeListTable(
     private inner class PayeeListTableRow : TableRow<PayeeWithLastTransactionDate>() {
         // Opens or edits the payee in the row. The row reuses it for whichever payee it shows.
         private val payeeContextMenu = ContextMenu(
-            MenuItem(strings.getString("payee_menu_item_title")).apply {
+            MenuItem(strings.getString("payee_register_menu_item_title")).apply {
                 styleClass += "default-menu-item"
                 setOnAction { item?.let { onPayeeClick(it.payee) } }
             },

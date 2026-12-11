@@ -30,7 +30,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PayeeDetailsViewModelTest {
+class PayeeRegisterViewModelTest {
 
     @BeforeTest
     fun setUp() {
@@ -53,15 +53,15 @@ class PayeeDetailsViewModelTest {
 
     private val payee = Payee(name = "Grocery Store")
 
-    private suspend fun viewModel(connect: Boolean = true): PayeeDetailsViewModel {
+    private suspend fun viewModel(connect: Boolean = true): PayeeRegisterViewModel {
         if (connect) fixture.connect(repository)
-        return PayeeDetailsViewModel(Route.PayeeDetails(payee.id), fixture.controller, getPayee, navigator)
+        return PayeeRegisterViewModel(Route.PayeeRegister(payee.id), fixture.controller, getPayee, navigator)
     }
 
     @Test
     fun `state stays loading while no repository is open`() = runTest {
         viewModel(connect = false).state.test {
-            assertEquals(PayeeDetailsUiState(), awaitItem())
+            assertEquals(PayeeRegisterUiState(), awaitItem())
             runCurrent()
             expectNoEvents()
         }
@@ -74,8 +74,8 @@ class PayeeDetailsViewModelTest {
         every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
 
         viewModel().state.test {
-            assertEquals(PayeeDetailsUiState(), awaitItem())
-            assertEquals(PayeeDetailsUiState(payee = LoadState.Loaded(payee)), awaitItem())
+            assertEquals(PayeeRegisterUiState(), awaitItem())
+            assertEquals(PayeeRegisterUiState(payee = LoadState.Loaded(payee)), awaitItem())
         }
     }
 
@@ -91,7 +91,7 @@ class PayeeDetailsViewModelTest {
             val renamed = payee.copy(name = "Supermarket")
             results.value = Result.success(renamed)
 
-            assertEquals(PayeeDetailsUiState(payee = LoadState.Loaded(renamed)), awaitItem())
+            assertEquals(PayeeRegisterUiState(payee = LoadState.Loaded(renamed)), awaitItem())
         }
     }
 
@@ -101,7 +101,7 @@ class PayeeDetailsViewModelTest {
 
         viewModel().state.test {
             runCurrent()
-            assertEquals(PayeeDetailsUiState(payee = LoadState.Error), expectMostRecentItem())
+            assertEquals(PayeeRegisterUiState(payee = LoadState.Error), expectMostRecentItem())
         }
     }
 
@@ -116,14 +116,14 @@ class PayeeDetailsViewModelTest {
 
             results.value = Result.failure(EntityNotFoundException("No payee"))
 
-            assertEquals(PayeeDetailsUiState(payee = LoadState.Error), awaitItem())
+            assertEquals(PayeeRegisterUiState(payee = LoadState.Error), awaitItem())
         }
     }
 
     @Test
     fun `onPayeeSettingsClick pushes the payee settings route for the route's payee`() = runTest {
         every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
-        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -133,12 +133,12 @@ class PayeeDetailsViewModelTest {
             viewModel.onPayeeSettingsClick()
         }
 
-        assertEquals(listOf(Route.PayeeDetails(payee.id), Route.PayeeSettings(payee.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.PayeeRegister(payee.id), Route.PayeeSettings(payee.id)), navigator.backStack.value)
     }
 
     @Test
     fun `onPayeeSettingsClick does nothing while the payee loads`() = runTest {
-        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -148,13 +148,13 @@ class PayeeDetailsViewModelTest {
             viewModel.onPayeeSettingsClick()
         }
 
-        assertEquals(listOf(Route.PayeeDetails(payee.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.PayeeRegister(payee.id)), navigator.backStack.value)
     }
 
     @Test
     fun `onPayeeSettingsClick does nothing when the payee can't be loaded`() = runTest {
         every { getPayee(repository, payee.id) } returns flowOf(Result.failure(EntityNotFoundException("No payee")))
-        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
         val viewModel = viewModel()
 
         viewModel.state.test {
@@ -164,6 +164,6 @@ class PayeeDetailsViewModelTest {
             viewModel.onPayeeSettingsClick()
         }
 
-        assertEquals(listOf(Route.PayeeDetails(payee.id)), navigator.backStack.value)
+        assertEquals(listOf(Route.PayeeRegister(payee.id)), navigator.backStack.value)
     }
 }

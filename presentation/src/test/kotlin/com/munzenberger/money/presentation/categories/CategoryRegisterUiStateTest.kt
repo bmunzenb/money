@@ -12,26 +12,28 @@ import java.util.Currency
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CategoryDetailsUiStateTest {
+class CategoryRegisterUiStateTest {
 
     @Test
     fun `total is loading while the register loads`() {
-        assertEquals(LoadState.Loading, CategoryDetailsUiState(register = LoadState.Loading).total)
+        assertEquals(LoadState.Loading, CategoryRegisterUiState(register = LoadState.Loading).total)
     }
 
     @Test
     fun `total is an error when the register can't be read`() {
-        assertEquals(LoadState.Error, CategoryDetailsUiState(register = LoadState.Error).total)
+        assertEquals(LoadState.Error, CategoryRegisterUiState(register = LoadState.Error).total)
     }
 
     @Test
     fun `total is zero when the register has no entries`() {
-        assertEquals(LoadState.Loaded(Money(0)), CategoryDetailsUiState(register = LoadState.Loaded(emptyList())).total)
+        val state = CategoryRegisterUiState(register = LoadState.Loaded(emptyList()))
+
+        assertEquals(LoadState.Loaded(Money(0)), state.total)
     }
 
     @Test
     fun `total is the sum of the register's entries' amounts`() {
-        val state = CategoryDetailsUiState(
+        val state = CategoryRegisterUiState(
             register = LoadState.Loaded(listOf(registerEntry(Money(-2500)), registerEntry(Money(1000)))),
         )
 
@@ -40,7 +42,7 @@ class CategoryDetailsUiStateTest {
 
     @Test
     fun `total is an error when it overflows`() {
-        val state = CategoryDetailsUiState(
+        val state = CategoryRegisterUiState(
             register = LoadState.Loaded(listOf(registerEntry(Money(Long.MAX_VALUE)), registerEntry(Money(1)))),
         )
 
@@ -49,7 +51,7 @@ class CategoryDetailsUiStateTest {
 
     @Test
     fun `total is an error when the amounts mix currencies`() {
-        val state = CategoryDetailsUiState(
+        val state = CategoryRegisterUiState(
             register = LoadState.Loaded(
                 listOf(registerEntry(Money(100)), registerEntry(Money(100, Currency.getInstance("EUR")))),
             ),

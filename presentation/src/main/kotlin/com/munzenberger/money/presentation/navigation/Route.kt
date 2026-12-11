@@ -62,7 +62,7 @@ sealed interface Route {
     data class CategorySettings(val categoryId: CategoryId) : CategoryFormRoute
 
     @Serializable
-    data class CategoryDetails(val categoryId: CategoryId) : Route
+    data class CategoryRegister(val categoryId: CategoryId) : Route
 
     @Serializable
     data object PayeeList : Route
@@ -78,7 +78,7 @@ sealed interface Route {
     data class PayeeSettings(val payeeId: PayeeId) : PayeeFormRoute
 
     @Serializable
-    data class PayeeDetails(val payeeId: PayeeId) : Route
+    data class PayeeRegister(val payeeId: PayeeId) : Route
 
     @Serializable
     data object Portfolio : Route

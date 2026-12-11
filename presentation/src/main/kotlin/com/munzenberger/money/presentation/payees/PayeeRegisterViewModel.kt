@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** A payee's details, shown at [route]. */
-class PayeeDetailsViewModel(
-    private val route: Route.PayeeDetails,
+class PayeeRegisterViewModel(
+    private val route: Route.PayeeRegister,
     repositoryController: MoneyRepositoryController,
     getPayee: GetPayeeUseCase,
     private val navigator: Navigator,
@@ -26,13 +26,13 @@ class PayeeDetailsViewModel(
      * when another repository opens. A missing payee, such as one removed while its details are open, fails like a
      * failed read.
      */
-    val state: StateFlow<PayeeDetailsUiState> = repositoryController
+    val state: StateFlow<PayeeRegisterUiState> = repositoryController
         .flow { repository -> getPayee(repository, route.payeeId).toLoadStates() }
-        .map { PayeeDetailsUiState(payee = it) }
+        .map { PayeeRegisterUiState(payee = it) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(),
-            initialValue = PayeeDetailsUiState(),
+            initialValue = PayeeRegisterUiState(),
         )
 
     fun onPayeeSettingsClick() {
