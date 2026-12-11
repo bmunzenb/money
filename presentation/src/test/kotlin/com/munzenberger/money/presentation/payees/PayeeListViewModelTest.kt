@@ -6,6 +6,8 @@ import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.payee.PayeeWithLastTransactionDate
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
+import com.munzenberger.money.presentation.navigation.Navigator
+import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
 import io.mockk.every
 import io.mockk.mockk
@@ -22,6 +24,7 @@ class PayeeListViewModelTest {
 
     private val fixture = MoneyRepositoryControllerFixture()
     private val getPayees = mockk<GetPayeesUseCase>()
+    private val navigator = Navigator()
 
     private fun payee(name: String, lastTransactionDate: LocalDate? = null) =
         PayeeWithLastTransactionDate(Payee(name = name), lastTransactionDate)
@@ -33,7 +36,7 @@ class PayeeListViewModelTest {
             every { getPayees(repository) } returns flowOf(Result.success(payees.toList()))
         }
 
-    private fun viewModel() = PayeeListViewModel(fixture.controller, getPayees)
+    private fun viewModel() = PayeeListViewModel(fixture.controller, getPayees, navigator)
 
     @Test
     fun `state emits nothing when there is no repository`() = runTest {
@@ -116,5 +119,14 @@ class PayeeListViewModelTest {
             fixture.connect(repositoryWithPayees(*payees))
             assertEquals(loaded(payees.toList()), awaitItem())
         }
+    }
+
+    @Test
+    fun `onAddPayeeClick pushes the new payee route`() {
+        navigator.navigate { clear(); add(Route.PayeeList) }
+
+        viewModel().onAddPayeeClick()
+
+        assertEquals(listOf(Route.PayeeList, Route.NewPayee), navigator.backStack.value)
     }
 }

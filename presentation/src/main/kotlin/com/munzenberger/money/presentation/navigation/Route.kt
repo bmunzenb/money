@@ -2,6 +2,7 @@ package com.munzenberger.money.presentation.navigation
 
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import kotlinx.serialization.Serializable
@@ -23,12 +24,6 @@ sealed interface Route {
 
     @Serializable
     data class AccountSettings(val accountId: AccountId) : AccountFormRoute
-
-    @Serializable
-    data object CategoryList : Route
-
-    @Serializable
-    data object PayeeList : Route
 
     @Serializable
     data class AccountRegister(val accountId: AccountId) : Route
@@ -54,10 +49,7 @@ sealed interface Route {
     data class TransferDetails(val transferEntryId: TransferEntryId) : Route
 
     @Serializable
-    data object Portfolio : Route
-
-    @Serializable
-    data object Schedule : Route
+    data object CategoryList : Route
 
     /** A route to the category form: [NewCategory] adds a category, and [CategorySettings] edits one. */
     @Serializable
@@ -71,4 +63,23 @@ sealed interface Route {
 
     @Serializable
     data class CategoryDetails(val categoryId: CategoryId) : Route
+
+    @Serializable
+    data object PayeeList : Route
+
+    /** A route to the payee form: [NewPayee] adds a payee, and [PayeeSettings] edits one. */
+    @Serializable
+    sealed interface PayeeFormRoute : Route
+
+    @Serializable
+    data object NewPayee : PayeeFormRoute
+
+    @Serializable
+    data class PayeeSettings(val payeeId: PayeeId) : PayeeFormRoute
+
+    @Serializable
+    data object Portfolio : Route
+
+    @Serializable
+    data object Schedule : Route
 }
