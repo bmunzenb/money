@@ -17,3 +17,10 @@ UPDATE Payee SET name = ?, memo = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM Payee WHERE id = ?;
+
+-- Each payee, with the date of its most recent transaction, or null if it has none.
+selectAllWithLastTransactionDate:
+SELECT Payee.id, Payee.name, Payee.memo, max(t.date) AS last_transaction_date
+FROM Payee
+LEFT JOIN "Transaction" AS t ON t.payee_id = Payee.id
+GROUP BY Payee.id;

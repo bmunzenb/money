@@ -17,6 +17,8 @@ CREATE TABLE "Transaction" (
 
 CREATE INDEX Transaction_account_id ON "Transaction" (account_id);
 
+CREATE INDEX Transaction_payee_id ON "Transaction" (payee_id);
+
 selectById:
 SELECT
     t.id AS id,

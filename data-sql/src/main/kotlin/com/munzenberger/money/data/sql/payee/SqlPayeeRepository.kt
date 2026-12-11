@@ -5,11 +5,13 @@ import app.cash.sqldelight.coroutines.mapToList
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.payee.PayeeRepository
+import com.munzenberger.money.data.api.payee.PayeeWithLastTransactionDate
 import com.munzenberger.money.data.api.payee.PayeeWriter
 import com.munzenberger.money.data.sql.MoneyDatabase
 import com.munzenberger.money.data.sql.requireOneRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 import kotlin.coroutines.CoroutineContext
 
 internal class SqlPayeeRepository(
@@ -23,6 +25,20 @@ internal class SqlPayeeRepository(
                 id = PayeeId(id),
                 name = name,
                 memo = memo,
+            )
+        }
+        .asFlow()
+        .mapToList(context)
+
+    override val payeesWithLastTransactionDate: Flow<List<PayeeWithLastTransactionDate>> = database.payeeQueries
+        .selectAllWithLastTransactionDate { id, name, memo, lastTransactionDate ->
+            PayeeWithLastTransactionDate(
+                payee = Payee(
+                    id = PayeeId(id),
+                    name = name,
+                    memo = memo,
+                ),
+                lastTransactionDate = lastTransactionDate?.let { LocalDate.fromEpochDays(it) },
             )
         }
         .asFlow()

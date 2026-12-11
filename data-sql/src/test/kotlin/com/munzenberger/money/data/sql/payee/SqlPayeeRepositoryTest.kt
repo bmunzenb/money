@@ -3,13 +3,31 @@ package com.munzenberger.money.data.sql.payee
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.payee.PayeeId
+import com.munzenberger.money.data.api.account.Account
+import com.munzenberger.money.data.api.account.AccountClass
+import com.munzenberger.money.data.api.account.AccountClassConstant
+import com.munzenberger.money.data.api.account.AccountClassId
+import com.munzenberger.money.data.api.account.AccountType
+import com.munzenberger.money.data.api.account.AccountTypeConstant
+import com.munzenberger.money.data.api.account.AccountTypeId
+import com.munzenberger.money.data.api.payee.PayeeWithLastTransactionDate
 import com.munzenberger.money.data.api.payee.remove
+import com.munzenberger.money.data.api.transaction.Transaction
+import com.munzenberger.money.data.api.transaction.TransactionStatus
+import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
+import com.munzenberger.money.data.api.transaction.TransactionStatusId
+import com.munzenberger.money.data.sql.account.SqlAccountRepository
 import com.munzenberger.money.data.sql.createTestDatabase
+import com.munzenberger.money.data.sql.transaction.SqlTransactionRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -128,5 +146,88 @@ class SqlPayeeRepositoryTest {
         repository.add(payee)
         repository.remove(payee)
         assertTrue(repository.payees.first().isEmpty())
+    }
+
+    private class LastTransactionFixture(dispatcher: CoroutineDispatcher) {
+        private val database = createTestDatabase()
+        val repository = SqlPayeeRepository(database, dispatcher)
+        val transactions = SqlTransactionRepository(database, dispatcher)
+        val account = Account(
+            name = "Checking",
+            accountType = AccountType(
+                id = AccountTypeId(2),
+                accountClass = AccountClass(id = AccountClassId(1), value = AccountClassConstant.Asset),
+                value = AccountTypeConstant.Checking,
+            ),
+        ).also { SqlAccountRepository(database, dispatcher).add(it) }
+
+        fun addPayee(name: String): Payee = Payee(name = name).also { repository.add(it) }
+
+        fun addTransaction(payee: Payee?, date: LocalDate): Transaction =
+            Transaction(
+                accountId = account.id,
+                payeeId = payee?.id,
+                date = date,
+                status = TransactionStatus(
+                    id = TransactionStatusId(1),
+                    value = TransactionStatusConstant.Unreconciled,
+                ),
+            ).also { transactions.add(it) }
+    }
+
+    private fun TestScope.createLastTransactionFixture() =
+        LastTransactionFixture(UnconfinedTestDispatcher(testScheduler))
+
+    @Test
+    fun `payeesWithLastTransactionDate emits empty list when no payees exist`() = runTest {
+        val fixture = createLastTransactionFixture()
+        assertTrue(fixture.repository.payeesWithLastTransactionDate.first().isEmpty())
+    }
+
+    @Test
+    fun `payeesWithLastTransactionDate has a null date for a payee without transactions`() = runTest {
+        val fixture = createLastTransactionFixture()
+        val payee = fixture.addPayee("Unused")
+        fixture.addTransaction(null, LocalDate(2024, 1, 15))
+        assertEquals(
+            listOf(PayeeWithLastTransactionDate(payee, null)),
+            fixture.repository.payeesWithLastTransactionDate.first(),
+        )
+    }
+
+    @Test
+    fun `payeesWithLastTransactionDate has each payee's most recent transaction date`() = runTest {
+        val fixture = createLastTransactionFixture()
+        val grocer = fixture.addPayee("Grocer")
+        val utility = fixture.addPayee("Utility")
+        fixture.addTransaction(grocer, LocalDate(2024, 3, 1))
+        fixture.addTransaction(grocer, LocalDate(2024, 5, 20))
+        fixture.addTransaction(grocer, LocalDate(2024, 4, 10))
+        fixture.addTransaction(utility, LocalDate(2023, 12, 31))
+
+        val payees = fixture.repository.payeesWithLastTransactionDate.first()
+
+        assertEquals(2, payees.size)
+        assertContains(payees, PayeeWithLastTransactionDate(grocer, LocalDate(2024, 5, 20)))
+        assertContains(payees, PayeeWithLastTransactionDate(utility, LocalDate(2023, 12, 31)))
+    }
+
+    @Test
+    fun `payeesWithLastTransactionDate emits again when a transaction changes`() = runTest {
+        val fixture = createLastTransactionFixture()
+        val payee = fixture.addPayee("Grocer")
+        val emissions = mutableListOf<List<PayeeWithLastTransactionDate>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            fixture.repository.payeesWithLastTransactionDate.toList(emissions)
+        }
+
+        val transaction = fixture.addTransaction(payee, LocalDate(2024, 3, 1))
+        fixture.transactions.update(transaction.copy(date = LocalDate(2024, 6, 1)))
+        fixture.transactions.removeById(transaction.id)
+
+        assertEquals(
+            listOf(null, LocalDate(2024, 3, 1), LocalDate(2024, 6, 1), null),
+            emissions.map { it.single().lastTransactionDate },
+        )
     }
 }
