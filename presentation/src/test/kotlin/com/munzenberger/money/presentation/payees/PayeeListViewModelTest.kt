@@ -129,4 +129,14 @@ class PayeeListViewModelTest {
 
         assertEquals(listOf(Route.PayeeList, Route.NewPayee), navigator.backStack.value)
     }
+
+    @Test
+    fun `onPayeeSettingsClick pushes the payee settings route for the payee`() {
+        navigator.navigate { clear(); add(Route.PayeeList) }
+        val payee = Payee(name = "Grocery Store")
+
+        viewModel().onPayeeSettingsClick(payee)
+
+        assertEquals(listOf(Route.PayeeList, Route.PayeeSettings(payee.id)), navigator.backStack.value)
+    }
 }
