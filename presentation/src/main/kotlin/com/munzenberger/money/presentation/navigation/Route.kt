@@ -78,6 +78,9 @@ sealed interface Route {
     data class PayeeSettings(val payeeId: PayeeId) : PayeeFormRoute
 
     @Serializable
+    data class PayeeDetails(val payeeId: PayeeId) : Route
+
+    @Serializable
     data object Portfolio : Route
 
     @Serializable

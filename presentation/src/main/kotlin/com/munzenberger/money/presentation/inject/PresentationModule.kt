@@ -33,6 +33,7 @@ import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.menu.AppMenuBarViewModel
 import com.munzenberger.money.presentation.navigation.Navigator
+import com.munzenberger.money.presentation.payees.PayeeDetailsViewModel
 import com.munzenberger.money.presentation.payees.PayeeListViewModel
 import com.munzenberger.money.presentation.payees.PayeeSettingsViewModel
 import com.munzenberger.money.presentation.preferences.UserPreferences
@@ -85,6 +86,7 @@ val presentationModule = module {
     viewModel { params -> CategoryDetailsViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { PayeeListViewModel(get(), get(), get()) }
     viewModel { params -> PayeeSettingsViewModel(params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> PayeeDetailsViewModel(params.get()) }
     viewModel { AppNavigationRailViewModel(get()) }
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }
