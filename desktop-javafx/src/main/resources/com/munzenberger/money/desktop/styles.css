@@ -4,6 +4,12 @@
     -fx-font-weight: bold;
 }
 
+/* Names the kind of thing a screen shows, such as "Account", above the heading with its name. */
+.screen-heading-caption {
+    -fx-font-size: 0.9em;
+    -fx-opacity: 0.65;
+}
+
 /* Right-aligns the cells of a column of amounts. The column's style classes are copied to its cells and header. */
 .table-cell.amount-column {
     -fx-alignment: CENTER-RIGHT;
