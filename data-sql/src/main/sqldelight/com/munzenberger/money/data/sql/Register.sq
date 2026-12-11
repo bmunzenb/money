@@ -95,3 +95,22 @@ JOIN "Transaction" AS t ON CategoryEntry.transaction_id = t.id
 JOIN Account ON t.account_id = Account.id
 LEFT JOIN Payee ON t.payee_id = Payee.id
 ORDER BY t.date, t.created, t.id, CategoryEntry.order_in_transaction, CategoryEntry.id;
+
+-- The transactions with a payee, from every account, each with its amount: the sum of its category and transfer
+-- entries' amounts.
+selectPayeeRegisterEntries:
+SELECT
+    t.id AS transaction_id,
+    t.account_id AS account_id,
+    Account.name AS account_name,
+    t.date AS date,
+    Payee.id AS payee_id,
+    Payee.name AS payee_name,
+    COALESCE((SELECT SUM(CategoryEntry.amount) FROM CategoryEntry WHERE CategoryEntry.transaction_id = t.id), 0)
+        + COALESCE((SELECT SUM(TransferEntry.amount) FROM TransferEntry WHERE TransferEntry.transaction_id = t.id), 0)
+        AS amount
+FROM "Transaction" AS t
+JOIN Account ON t.account_id = Account.id
+JOIN Payee ON t.payee_id = Payee.id
+WHERE t.payee_id = ?
+ORDER BY t.date, t.created, t.id;

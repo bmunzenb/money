@@ -2,6 +2,7 @@ package com.munzenberger.money.data.api.register
 
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.payee.PayeeId
 import kotlinx.coroutines.flow.Flow
 
 interface RegisterRepository {
@@ -13,4 +14,10 @@ interface RegisterRepository {
      * transaction. Emits an empty list for an unknown category.
      */
     fun registerEntriesForCategory(categoryId: CategoryId): Flow<List<CategoryRegisterEntry>>
+
+    /**
+     * The transactions with the payee with [payeeId], from every account, ordered by their date, then by when they
+     * were created. Emits an empty list for an unknown payee.
+     */
+    fun registerEntriesForPayee(payeeId: PayeeId): Flow<List<PayeeRegisterEntry>>
 }
