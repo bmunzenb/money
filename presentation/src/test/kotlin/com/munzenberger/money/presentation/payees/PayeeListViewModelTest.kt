@@ -1,95 +1,102 @@
 package com.munzenberger.money.presentation.payees
 
 import app.cash.turbine.test
+import com.munzenberger.money.core.payee.GetPayeesUseCase
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.data.api.payee.PayeeWithLastTransactionDate
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.state.LoadState
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.flow.Flow
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PayeeListViewModelTest {
 
-    private fun payee(name: String) = Payee(name = name)
+    private val fixture = MoneyRepositoryControllerFixture()
+    private val getPayees = mockk<GetPayeesUseCase>()
 
-    private fun repositoryWithPayees(payees: Flow<List<Payee>>) =
-        mockk<MoneyRepository>(relaxUnitFun = true) {
-            every { this@mockk.payees } returns payees
+    private fun payee(name: String, lastTransactionDate: LocalDate? = null) =
+        PayeeWithLastTransactionDate(Payee(name = name), lastTransactionDate)
+
+    private fun loaded(payees: List<PayeeWithLastTransactionDate>) = PayeeListUiState(payees = LoadState.Loaded(payees))
+
+    private fun repositoryWithPayees(vararg payees: PayeeWithLastTransactionDate): MoneyRepository =
+        mockk<MoneyRepository>().also { repository ->
+            every { getPayees(repository) } returns flowOf(Result.success(payees.toList()))
         }
+
+    private fun viewModel() = PayeeListViewModel(fixture.controller, getPayees)
 
     @Test
     fun `state emits nothing when there is no repository`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
-
-        viewModel.state.test {
+        viewModel().state.test {
             expectNoEvents()
         }
+
+        verify(exactly = 0) { getPayees(any()) }
     }
 
     @Test
-    fun `state emits payees from the connected repository`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
-        val payees = listOf(payee("Grocery Store"), payee("Electric Company"))
+    fun `state emits the use case's payees for the connected repository`() = runTest {
+        val payees = arrayOf(payee("Electric Company", LocalDate(2026, 3, 1)), payee("Grocery Store"))
+        val viewModel = viewModel()
 
         viewModel.state.test {
-            fixture.connect(repositoryWithPayees(flowOf(payees)))
+            fixture.connect(repositoryWithPayees(*payees))
 
-            assertEquals(PayeeListUiState(payees = LoadState.Loaded(payees)), awaitItem())
+            assertEquals(loaded(payees.toList()), awaitItem())
         }
     }
 
     @Test
-    fun `state reflects subsequent emissions from the repository payees flow`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
+    fun `state reflects subsequent emissions from the use case`() = runTest {
         val groceryStore = payee("Grocery Store")
-        val electricCompany = payee("Electric Company")
+        val electricCompany = payee("Electric Company", LocalDate(2026, 3, 1))
         val payeesFlow = MutableStateFlow(listOf(groceryStore))
+        val repository = mockk<MoneyRepository>()
+        every { getPayees(repository) } returns payeesFlow.map { Result.success(it) }
+        val viewModel = viewModel()
 
         viewModel.state.test {
-            fixture.connect(repositoryWithPayees(payeesFlow))
-            assertEquals(PayeeListUiState(payees = LoadState.Loaded(listOf(groceryStore))), awaitItem())
+            fixture.connect(repository)
+            assertEquals(loaded(listOf(groceryStore)), awaitItem())
 
-            payeesFlow.value = listOf(groceryStore, electricCompany)
-            assertEquals(
-                PayeeListUiState(payees = LoadState.Loaded(listOf(groceryStore, electricCompany))),
-                awaitItem(),
-            )
+            payeesFlow.value = listOf(electricCompany, groceryStore)
+            assertEquals(loaded(listOf(electricCompany, groceryStore)), awaitItem())
         }
     }
 
     @Test
     fun `state switches to the newly connected repository`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
-        val firstPayees = listOf(payee("Grocery Store"))
-        val secondPayees = listOf(payee("Electric Company"))
+        val firstPayees = arrayOf(payee("Grocery Store"))
+        val secondPayees = arrayOf(payee("Electric Company"))
+        val viewModel = viewModel()
 
         viewModel.state.test {
-            fixture.connect(repositoryWithPayees(flowOf(firstPayees)))
-            assertEquals(PayeeListUiState(payees = LoadState.Loaded(firstPayees)), awaitItem())
+            fixture.connect(repositoryWithPayees(*firstPayees))
+            assertEquals(loaded(firstPayees.toList()), awaitItem())
 
-            fixture.connect(repositoryWithPayees(flowOf(secondPayees)))
-            assertEquals(PayeeListUiState(payees = LoadState.Loaded(secondPayees)), awaitItem())
+            fixture.connect(repositoryWithPayees(*secondPayees))
+            assertEquals(loaded(secondPayees.toList()), awaitItem())
         }
     }
 
     @Test
-    fun `state emits error when the repository payees flow throws`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
+    fun `state emits error when the use case fails`() = runTest {
+        val repository = mockk<MoneyRepository>()
+        every { getPayees(repository) } returns flowOf(Result.failure(IllegalStateException("query failed")))
+        val viewModel = viewModel()
 
         viewModel.state.test {
-            fixture.connect(repositoryWithPayees(flow { throw IllegalStateException("query failed") }))
+            fixture.connect(repository)
 
             assertEquals(PayeeListUiState(payees = LoadState.Error), awaitItem())
         }
@@ -97,16 +104,17 @@ class PayeeListViewModelTest {
 
     @Test
     fun `state recovers from an error when a new repository is connected`() = runTest {
-        val fixture = MoneyRepositoryControllerFixture()
-        val viewModel = PayeeListViewModel(fixture.controller)
-        val payees = listOf(payee("Grocery Store"))
+        val failingRepository = mockk<MoneyRepository>()
+        every { getPayees(failingRepository) } returns flowOf(Result.failure(IllegalStateException("query failed")))
+        val payees = arrayOf(payee("Grocery Store"))
+        val viewModel = viewModel()
 
         viewModel.state.test {
-            fixture.connect(repositoryWithPayees(flow { throw IllegalStateException("query failed") }))
+            fixture.connect(failingRepository)
             assertEquals(PayeeListUiState(payees = LoadState.Error), awaitItem())
 
-            fixture.connect(repositoryWithPayees(flowOf(payees)))
-            assertEquals(PayeeListUiState(payees = LoadState.Loaded(payees)), awaitItem())
+            fixture.connect(repositoryWithPayees(*payees))
+            assertEquals(loaded(payees.toList()), awaitItem())
         }
     }
 }
