@@ -1,5 +1,6 @@
 package com.munzenberger.money.desktop.payees
 
+import com.munzenberger.money.desktop.components.AccountBalanceView
 import com.munzenberger.money.desktop.components.CaptionedScreenHeader
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
@@ -27,8 +28,8 @@ import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /**
- * A payee's details, headed by the payee's name, with a button to see the payee's settings and a table of the payee's
- * register entries.
+ * A payee's details, headed by the payee's name, with a button to see the payee's settings, a table of the payee's
+ * register entries, and the total of the entries below it.
  */
 class PayeeRegisterScreen(
     scope: ScreenScope,
@@ -77,9 +78,15 @@ class PayeeRegisterScreen(
         setVgrow(this, Priority.ALWAYS)
     }
 
+    // Stays at the bottom of the screen, since the table above it takes the rest of the height. Its labels inherit the
+    // bold font.
+    private val registerTotal = AccountBalanceView(strings.getString("payee_register_total_label")).apply {
+        styleClass += "total-balance"
+    }
+
     init {
         padding = Insets(Spacing.SCREEN_PADDING)
-        children.setAll(header, controls, registerTable)
+        children.setAll(header, controls, registerTable, registerTotal)
         scope.collect(viewModel.state, ::render)
     }
 
@@ -99,5 +106,7 @@ class PayeeRegisterScreen(
             is LoadState.Loaded -> emptyMessage
         }
         registerTable.show(state.register.loadedOrEmpty)
+
+        registerTotal.render(state.total)
     }
 }

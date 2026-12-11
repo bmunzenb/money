@@ -127,6 +127,21 @@ class PayeeRegisterViewModelTest {
     }
 
     @Test
+    fun `state's total follows changes to the register`() = runTest {
+        val results = MutableStateFlow(Result.success(listOf(groceries)))
+        every { getPayeeRegister(repository, payee.id) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(LoadState.Loaded(Money(-25)), expectMostRecentItem().total)
+
+            results.value = Result.success(listOf(groceries, refund))
+
+            assertEquals(LoadState.Loaded(Money(-20)), awaitItem().total)
+        }
+    }
+
+    @Test
     fun `state loads both the payee and its register`() = runTest {
         every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
         every { getPayeeRegister(repository, payee.id) } returns flowOf(Result.success(listOf(groceries)))
