@@ -18,7 +18,7 @@ import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
 import com.munzenberger.money.data.api.category.CategoryId
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
@@ -104,7 +104,7 @@ class AccountRegisterViewModelTest {
         ),
     )
 
-    private val entry = RegisterEntry.Transaction(
+    private val entry = AccountRegisterEntry.Transaction(
         transactionId = TransactionId(),
         payeeId = null,
         payeeName = "Grocer",
@@ -118,7 +118,7 @@ class AccountRegisterViewModelTest {
     )
 
     // A register of this account's entries, with no filtered-out entries after them.
-    private fun register(entries: List<RegisterEntry>, account: Account = this.account) =
+    private fun register(entries: List<AccountRegisterEntry>, account: Account = this.account) =
         AccountRegister(account, entries, entries.lastOrNull()?.balance ?: account.initialBalance)
 
     private suspend fun viewModel(connect: Boolean = true): AccountRegisterViewModel {
@@ -221,7 +221,7 @@ class AccountRegisterViewModelTest {
 
     @Test
     fun `state keeps a liability account's balance and entries' signs`() = runTest {
-        val categoryEntry = RegisterEntry.Transaction.Entry.Category(
+        val categoryEntry = AccountRegisterEntry.Transaction.Entry.Category(
             categoryEntryId = CategoryEntryId(),
             categoryId = CategoryId(),
             categoryName = "Dining",
@@ -229,7 +229,7 @@ class AccountRegisterViewModelTest {
             amount = Money(-2500),
         )
         val purchase = entry.copy(entries = listOf(categoryEntry))
-        val transfer = RegisterEntry.Transfer(
+        val transfer = AccountRegisterEntry.Transfer(
             transferEntryId = TransferEntryId(),
             transactionId = TransactionId(),
             payeeId = null,

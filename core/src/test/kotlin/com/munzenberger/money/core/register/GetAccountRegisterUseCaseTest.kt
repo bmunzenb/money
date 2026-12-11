@@ -11,7 +11,7 @@ import com.munzenberger.money.data.api.account.AccountClassId
 import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
@@ -65,7 +65,7 @@ class GetAccountRegisterUseCaseTest {
         nextYear,
     )
 
-    private val entriesFlow = MutableStateFlow<List<RegisterEntry>>(allEntries)
+    private val entriesFlow = MutableStateFlow<List<AccountRegisterEntry>>(allEntries)
 
     private val repository = mockk<MoneyRepository> {
         every { accountById(accountId) } returns accountFlow
@@ -350,7 +350,7 @@ class GetAccountRegisterUseCaseTest {
     }
 
     // The entries that match the filters, with the ending balance of all the account's entries.
-    private fun filtered(entries: List<RegisterEntry>) =
+    private fun filtered(entries: List<AccountRegisterEntry>) =
         Result.success(
             AccountRegister(account, entries, entriesFlow.value.lastOrNull()?.balance ?: account.initialBalance),
         )
@@ -359,7 +359,7 @@ class GetAccountRegisterUseCaseTest {
         date: LocalDate,
         status: TransactionStatusConstant = TransactionStatusConstant.Unreconciled,
         balance: Money = Money(75),
-    ) = RegisterEntry.Transaction(
+    ) = AccountRegisterEntry.Transaction(
         transactionId = TransactionId(),
         payeeId = null,
         payeeName = null,

@@ -10,7 +10,7 @@ import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.register.RegisterRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -44,7 +44,7 @@ internal class SqlRegisterRepository(
     // Each query rereads on its own when a commit changes it, and the register is rebuilt from their latest
     // results. A commit that changes several queries can emit in-between registers as each one rereads, such as
     // a new transaction before its entries, but the register settles once they've all reread.
-    override fun registerEntriesForAccount(accountId: AccountId): Flow<List<RegisterEntry>> {
+    override fun registerEntriesForAccount(accountId: AccountId): Flow<List<AccountRegisterEntry>> {
         val id = accountId.value
         return combine(
             database.registerQueries.selectInitialBalance(id).asFlow().mapToOneOrNull(context),
@@ -199,7 +199,7 @@ internal class SqlRegisterRepository(
                 EntryRow(
                     transactionId = transactionId,
                     orderInTransaction = orderInTransaction,
-                    entry = RegisterEntry.Transaction.Entry.Transfer(
+                    entry = AccountRegisterEntry.Transaction.Entry.Transfer(
                         transferEntryId = TransferEntryId(transferEntryId),
                         accountId = AccountId(transferAccountId),
                         accountName = accountName,
@@ -247,7 +247,7 @@ internal class SqlRegisterRepository(
         transactions: List<TransactionRow>,
         entries: List<EntryRow>,
         transfers: List<TransferRow>,
-    ): List<RegisterEntry> {
+    ): List<AccountRegisterEntry> {
         val entriesByTransactionId = entries
             .groupBy { it.transactionId }
             .mapValues { (_, rows) -> rows.sortedBy { it.orderInTransaction }.map { it.entry } }
@@ -273,7 +273,7 @@ internal class SqlRegisterRepository(
         val date: LocalDate,
         val created: Long,
         val amount: Money,
-        val toEntry: (balance: Money) -> RegisterEntry,
+        val toEntry: (balance: Money) -> AccountRegisterEntry,
     )
 
     private data class TransactionRow(
@@ -286,7 +286,7 @@ internal class SqlRegisterRepository(
         val memo: String?,
         val status: TransactionStatus,
     ) {
-        fun toRegisterRow(entries: List<RegisterEntry.Transaction.Entry>): RegisterRow {
+        fun toRegisterRow(entries: List<AccountRegisterEntry.Transaction.Entry>): RegisterRow {
             val amount = entries.fold(Money(0)) { sum, entry -> sum + entry.amount }
             return RegisterRow(
                 id = transactionId,
@@ -294,7 +294,7 @@ internal class SqlRegisterRepository(
                 created = created,
                 amount = amount,
                 toEntry = { balance ->
-                    RegisterEntry.Transaction(
+                    AccountRegisterEntry.Transaction(
                         transactionId = TransactionId(transactionId),
                         payeeId = payeeId,
                         payeeName = payeeName,
@@ -322,7 +322,7 @@ internal class SqlRegisterRepository(
         fun toEntryRow(ancestorCategoryNames: List<String>) = EntryRow(
             transactionId = transactionId,
             orderInTransaction = orderInTransaction,
-            entry = RegisterEntry.Transaction.Entry.Category(
+            entry = AccountRegisterEntry.Transaction.Entry.Category(
                 categoryEntryId = categoryEntryId,
                 categoryId = CategoryId(categoryId),
                 categoryName = categoryName,
@@ -362,7 +362,7 @@ internal class SqlRegisterRepository(
     private data class EntryRow(
         val transactionId: Uuid,
         val orderInTransaction: Long,
-        val entry: RegisterEntry.Transaction.Entry,
+        val entry: AccountRegisterEntry.Transaction.Entry,
     )
 
     private data class TransferRow(
@@ -385,7 +385,7 @@ internal class SqlRegisterRepository(
             created = created,
             amount = amount,
             toEntry = { balance ->
-                RegisterEntry.Transfer(
+                AccountRegisterEntry.Transfer(
                     transferEntryId = transferEntryId,
                     transactionId = transactionId,
                     payeeId = payeeId,

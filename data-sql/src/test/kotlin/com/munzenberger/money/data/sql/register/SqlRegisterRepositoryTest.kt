@@ -18,7 +18,7 @@ import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntry
 import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -157,7 +157,7 @@ class SqlRegisterRepositoryTest {
             orderInTransaction = orderInTransaction,
         ).also { transferEntries.add(it) }
 
-    private suspend fun Fixture.register(account: Account): List<RegisterEntry> =
+    private suspend fun Fixture.register(account: Account): List<AccountRegisterEntry> =
         repository.registerEntriesForAccount(account.id).first()
 
     private suspend fun Fixture.register(category: Category): List<CategoryRegisterEntry> =
@@ -196,7 +196,7 @@ class SqlRegisterRepositoryTest {
         )
         val entry = fixture.addCategoryEntry(transaction, groceries, amount = -2500)
 
-        val expected = RegisterEntry.Transaction(
+        val expected = AccountRegisterEntry.Transaction(
             transactionId = transaction.id,
             payeeId = payee.id,
             payeeName = "Grocer",
@@ -207,7 +207,7 @@ class SqlRegisterRepositoryTest {
             memo = "Weekly shop",
             status = cleared,
             entries = listOf(
-                RegisterEntry.Transaction.Entry.Category(
+                AccountRegisterEntry.Transaction.Entry.Category(
                     categoryEntryId = entry.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
@@ -216,7 +216,7 @@ class SqlRegisterRepositoryTest {
                 ),
             ),
         )
-        assertEquals(listOf<RegisterEntry>(expected), fixture.register(account))
+        assertEquals(listOf<AccountRegisterEntry>(expected), fixture.register(account))
     }
 
     @Test
@@ -225,7 +225,7 @@ class SqlRegisterRepositoryTest {
         val account = fixture.createAccount(initialBalance = Money(1000))
         val transaction = fixture.createTransaction(account)
 
-        val entry = fixture.register(account).single() as RegisterEntry.Transaction
+        val entry = fixture.register(account).single() as AccountRegisterEntry.Transaction
         assertEquals(transaction.id, entry.transactionId)
         assertTrue(entry.entries.isEmpty())
         assertEquals(Money(0), entry.amount)
@@ -244,8 +244,8 @@ class SqlRegisterRepositoryTest {
         fixture.addCategoryEntry(transaction, fuel, amount = -200, orderInTransaction = 1)
         fixture.addCategoryEntry(transaction, premium, amount = -300, orderInTransaction = 2)
 
-        val entries = (fixture.register(account).single() as RegisterEntry.Transaction).entries
-            .map { it as RegisterEntry.Transaction.Entry.Category }
+        val entries = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries
+            .map { it as AccountRegisterEntry.Transaction.Entry.Category }
         assertEquals(
             listOf(
                 "Auto" to emptyList(),
@@ -267,8 +267,8 @@ class SqlRegisterRepositoryTest {
         val transaction = fixture.createTransaction(account)
         fixture.addCategoryEntry(transaction, c, amount = -100)
 
-        val entry = (fixture.register(account).single() as RegisterEntry.Transaction).entries.single()
-        assertEquals(listOf("A", "B"), (entry as RegisterEntry.Transaction.Entry.Category).ancestorCategoryNames)
+        val entry = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries.single()
+        assertEquals(listOf("A", "B"), (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames)
     }
 
     @Test
@@ -285,10 +285,10 @@ class SqlRegisterRepositoryTest {
 
         fixture.categories.update(home.copy(name = "House"))
 
-        val entry = (flow.first().single() as RegisterEntry.Transaction).entries.single()
+        val entry = (flow.first().single() as AccountRegisterEntry.Transaction).entries.single()
         assertEquals(
             listOf("House", "Utilities"),
-            (entry as RegisterEntry.Transaction.Entry.Category).ancestorCategoryNames,
+            (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames,
         )
     }
 
@@ -304,23 +304,23 @@ class SqlRegisterRepositoryTest {
         val transfer = fixture.addTransferEntry(transaction, savings, amount = -1000, orderInTransaction = 1)
         val first = fixture.addCategoryEntry(transaction, groceries, amount = -200, orderInTransaction = 0)
 
-        val entry = fixture.register(account).single() as RegisterEntry.Transaction
+        val entry = fixture.register(account).single() as AccountRegisterEntry.Transaction
         assertEquals(
             listOf(
-                RegisterEntry.Transaction.Entry.Category(
+                AccountRegisterEntry.Transaction.Entry.Category(
                     categoryEntryId = first.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
                     ancestorCategoryNames = emptyList(),
                     amount = Money(-200),
                 ),
-                RegisterEntry.Transaction.Entry.Transfer(
+                AccountRegisterEntry.Transaction.Entry.Transfer(
                     transferEntryId = transfer.id,
                     accountId = savings.id,
                     accountName = "Savings",
                     amount = Money(-1000),
                 ),
-                RegisterEntry.Transaction.Entry.Category(
+                AccountRegisterEntry.Transaction.Entry.Category(
                     categoryEntryId = second.id,
                     categoryId = dining.id,
                     categoryName = "Dining",
@@ -358,7 +358,7 @@ class SqlRegisterRepositoryTest {
                 status = cleared,
             )
 
-            val expected = RegisterEntry.Transfer(
+            val expected = AccountRegisterEntry.Transfer(
                 transferEntryId = transfer.id,
                 transactionId = transaction.id,
                 payeeId = payee.id,
@@ -372,7 +372,7 @@ class SqlRegisterRepositoryTest {
                 accountId = checkingAccount.id,
                 accountName = "Checking",
             )
-            assertEquals(listOf<RegisterEntry>(expected), fixture.register(savings))
+            assertEquals(listOf<AccountRegisterEntry>(expected), fixture.register(savings))
         }
 
     @Test
@@ -397,8 +397,8 @@ class SqlRegisterRepositoryTest {
             listOf<Any>(januarySecond.id, januaryThird.id, transfer.id, march.id),
             register.map {
                 when (it) {
-                    is RegisterEntry.Transaction -> it.transactionId
-                    is RegisterEntry.Transfer -> it.transferEntryId
+                    is AccountRegisterEntry.Transaction -> it.transactionId
+                    is AccountRegisterEntry.Transfer -> it.transferEntryId
                 }
             },
         )
@@ -424,7 +424,7 @@ class SqlRegisterRepositoryTest {
         val register = fixture.register(account)
         assertEquals(
             listOf(lowerId, higherId),
-            register.map { (it as RegisterEntry.Transaction).transactionId },
+            register.map { (it as AccountRegisterEntry.Transaction).transactionId },
         )
         assertEquals(listOf(Money(200), Money(150)), register.map { it.balance })
     }
@@ -441,7 +441,7 @@ class SqlRegisterRepositoryTest {
         fixture.addCategoryEntry(otherTransaction, category, amount = -200)
 
         val register = fixture.register(account)
-        assertEquals(listOf(transaction.id), register.map { (it as RegisterEntry.Transaction).transactionId })
+        assertEquals(listOf(transaction.id), register.map { (it as AccountRegisterEntry.Transaction).transactionId })
         assertEquals(Money(-100), register.single().amount)
     }
 
@@ -459,9 +459,9 @@ class SqlRegisterRepositoryTest {
 
         fixture.payees.update(payee.copy(name = "Market"))
         fixture.categories.update(category.copy(name = "Food"))
-        val entry = flow.first().single() as RegisterEntry.Transaction
+        val entry = flow.first().single() as AccountRegisterEntry.Transaction
         assertEquals("Market", entry.payeeName)
-        assertEquals("Food", (entry.entries.single() as RegisterEntry.Transaction.Entry.Category).categoryName)
+        assertEquals("Food", (entry.entries.single() as AccountRegisterEntry.Transaction.Entry.Category).categoryName)
     }
 
     @Test
@@ -469,7 +469,7 @@ class SqlRegisterRepositoryTest {
         val fixture = createFixture()
         val account = fixture.createAccount(initialBalance = Money(1000))
         val category = fixture.createCategory("Groceries")
-        val emissions = mutableListOf<List<RegisterEntry>>()
+        val emissions = mutableListOf<List<AccountRegisterEntry>>()
         backgroundScope.launch(fixture.dispatcher) {
             fixture.repository.registerEntriesForAccount(account.id).toList(emissions)
         }
@@ -483,7 +483,7 @@ class SqlRegisterRepositoryTest {
         // In-between registers may be emitted as each query rereads, but the first is the empty register and
         // the last has the transaction with its entries.
         assertEquals(emptyList(), emissions.first())
-        assertEquals(listOf(Money(900)), emissions.last().map(RegisterEntry::balance))
+        assertEquals(listOf(Money(900)), emissions.last().map(AccountRegisterEntry::balance))
     }
 
     @Test

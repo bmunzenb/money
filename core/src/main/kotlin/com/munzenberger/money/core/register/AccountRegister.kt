@@ -2,7 +2,7 @@ package com.munzenberger.money.core.register
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.Account
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 
 /**
  * An account's register, as [GetAccountRegisterUseCase] returns it. [account] is the account, [entries] are the
@@ -11,6 +11,6 @@ import com.munzenberger.money.data.api.register.RegisterEntry
  */
 data class AccountRegister(
     val account: Account,
-    val entries: List<RegisterEntry>,
+    val entries: List<AccountRegisterEntry>,
     val endingBalance: Money,
 )

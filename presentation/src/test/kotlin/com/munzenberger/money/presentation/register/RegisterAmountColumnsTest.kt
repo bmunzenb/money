@@ -8,7 +8,7 @@ import com.munzenberger.money.data.api.account.AccountClassId
 import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
@@ -35,7 +35,7 @@ class RegisterAmountColumnsTest {
         )
     }
 
-    private fun entry(amount: Long) = RegisterEntry.Transaction(
+    private fun entry(amount: Long) = AccountRegisterEntry.Transaction(
         transactionId = TransactionId(),
         payeeId = null,
         payeeName = null,
