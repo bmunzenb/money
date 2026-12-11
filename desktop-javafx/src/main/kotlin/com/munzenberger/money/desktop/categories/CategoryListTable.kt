@@ -118,7 +118,7 @@ class CategoryListTable(
     private inner class CategoryListTableRow : TableRow<CategoryListRow>() {
         // Opens or edits the category in the row. The row reuses it for whichever category it shows.
         private val categoryContextMenu = ContextMenu(
-            MenuItem(strings.getString("category_menu_item_title")).apply {
+            MenuItem(strings.getString("category_register_menu_item_title")).apply {
                 styleClass += "default-menu-item"
                 setOnAction {
                     (item as? CategoryListRow.CategoryRow)?.let { onCategoryClick(it.category) }

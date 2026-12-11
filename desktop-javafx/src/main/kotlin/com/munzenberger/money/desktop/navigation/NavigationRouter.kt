@@ -2,10 +2,10 @@ package com.munzenberger.money.desktop.navigation
 
 import com.munzenberger.money.desktop.accounts.AccountSettingsScreen
 import com.munzenberger.money.desktop.accounts.AccountListScreen
-import com.munzenberger.money.desktop.categories.CategoryDetailsScreen
+import com.munzenberger.money.desktop.categories.CategoryRegisterScreen
 import com.munzenberger.money.desktop.categories.CategoryListScreen
 import com.munzenberger.money.desktop.categories.CategorySettingsScreen
-import com.munzenberger.money.desktop.payees.PayeeDetailsScreen
+import com.munzenberger.money.desktop.payees.PayeeRegisterScreen
 import com.munzenberger.money.desktop.payees.PayeeListScreen
 import com.munzenberger.money.desktop.payees.PayeeSettingsScreen
 import com.munzenberger.money.desktop.register.AccountRegisterScreen
@@ -53,7 +53,7 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         is Route.CategorySettings -> CategorySettingsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("category_settings_title"), screen::onCloseRequest)
         }
-        is Route.CategoryDetails -> Destination.Screen(CategoryDetailsScreen(scope, route))
+        is Route.CategoryRegister -> Destination.Screen(CategoryRegisterScreen(scope, route))
         Route.PayeeList -> Destination.Screen(PayeeListScreen(scope))
         is Route.NewPayee -> PayeeSettingsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("new_payee_title"), screen::onCloseRequest)
@@ -61,7 +61,7 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         is Route.PayeeSettings -> PayeeSettingsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("payee_settings_title"), screen::onCloseRequest)
         }
-        is Route.PayeeDetails -> Destination.Screen(PayeeDetailsScreen(scope, route))
+        is Route.PayeeRegister -> Destination.Screen(PayeeRegisterScreen(scope, route))
         Route.Portfolio -> Destination.Screen(placeholderScreen(route))
         Route.Schedule -> Destination.Screen(placeholderScreen(route))
     }

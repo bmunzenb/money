@@ -12,7 +12,7 @@ import com.munzenberger.money.presentation.state.toLoadState
  * entries, or an error if they can't be read. [includeSubcategories] is whether the category's register includes the
  * entries in its subcategories.
  */
-data class CategoryDetailsUiState(
+data class CategoryRegisterUiState(
     val category: LoadState<CategoryPath> = LoadState.Loading,
     val register: LoadState<List<CategoryRegisterEntry>> = LoadState.Loading,
     val includeSubcategories: Boolean = true,

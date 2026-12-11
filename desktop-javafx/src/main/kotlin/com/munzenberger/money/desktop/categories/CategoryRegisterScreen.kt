@@ -7,8 +7,8 @@ import com.munzenberger.money.desktop.components.smallProgressIndicator
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
-import com.munzenberger.money.presentation.categories.CategoryDetailsUiState
-import com.munzenberger.money.presentation.categories.CategoryDetailsViewModel
+import com.munzenberger.money.presentation.categories.CategoryRegisterUiState
+import com.munzenberger.money.presentation.categories.CategoryRegisterViewModel
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.state.LoadState
@@ -32,11 +32,11 @@ import org.koin.core.parameter.parametersOf
  * in its subcategories, a button to see the category's settings, a table of the category's register entries, and the
  * total of the entries shown below it. Double-clicking an entry opens its transaction's details.
  */
-class CategoryDetailsScreen(
+class CategoryRegisterScreen(
     scope: ScreenScope,
-    route: Route.CategoryDetails,
+    route: Route.CategoryRegister,
 ) : VBox(Spacing.CONTROL_SPACING), KoinComponent {
-    private val viewModel: CategoryDetailsViewModel = scope.viewModel { parametersOf(route) }
+    private val viewModel: CategoryRegisterViewModel = scope.viewModel { parametersOf(route) }
 
     private val preferences: UserPreferences by inject()
 
@@ -101,7 +101,7 @@ class CategoryDetailsScreen(
         scope.collect(viewModel.state, ::render)
     }
 
-    private fun render(state: CategoryDetailsUiState) {
+    private fun render(state: CategoryRegisterUiState) {
         val headerContent = when (val category = state.category) {
             LoadState.Loading -> headingProgress
             LoadState.Error -> headingError

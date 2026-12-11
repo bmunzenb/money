@@ -56,7 +56,7 @@ class CategoryListViewModel(
     }
 
     fun onCategoryClick(category: Category) {
-        navigator.navigate { add(Route.CategoryDetails(category.id)) }
+        navigator.navigate { add(Route.CategoryRegister(category.id)) }
     }
 
     fun onCategorySettingsClick(category: Category) {

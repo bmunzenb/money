@@ -28,12 +28,12 @@ import com.munzenberger.money.presentation.AppViewModel
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
 import com.munzenberger.money.presentation.accounts.AccountListViewModel
 import com.munzenberger.money.presentation.categories.CategoryListViewModel
-import com.munzenberger.money.presentation.categories.CategoryDetailsViewModel
+import com.munzenberger.money.presentation.categories.CategoryRegisterViewModel
 import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.menu.AppMenuBarViewModel
 import com.munzenberger.money.presentation.navigation.Navigator
-import com.munzenberger.money.presentation.payees.PayeeDetailsViewModel
+import com.munzenberger.money.presentation.payees.PayeeRegisterViewModel
 import com.munzenberger.money.presentation.payees.PayeeListViewModel
 import com.munzenberger.money.presentation.payees.PayeeSettingsViewModel
 import com.munzenberger.money.presentation.preferences.UserPreferences
@@ -83,10 +83,10 @@ val presentationModule = module {
     viewModel { params -> AccountSettingsViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { CategoryListViewModel(get(), get(), get(), get()) }
     viewModel { params -> CategorySettingsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { params -> CategoryDetailsViewModel(params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> CategoryRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { PayeeListViewModel(get(), get(), get()) }
     viewModel { params -> PayeeSettingsViewModel(params.get(), get(), get(), get(), get(), get()) }
-    viewModel { params -> PayeeDetailsViewModel(params.get(), get(), get(), get()) }
+    viewModel { params -> PayeeRegisterViewModel(params.get(), get(), get(), get()) }
     viewModel { AppNavigationRailViewModel(get()) }
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }

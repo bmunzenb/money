@@ -7,8 +7,8 @@ import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.navigation.Route
-import com.munzenberger.money.presentation.payees.PayeeDetailsUiState
-import com.munzenberger.money.presentation.payees.PayeeDetailsViewModel
+import com.munzenberger.money.presentation.payees.PayeeRegisterUiState
+import com.munzenberger.money.presentation.payees.PayeeRegisterViewModel
 import com.munzenberger.money.presentation.state.LoadState
 import javafx.geometry.Insets
 import javafx.geometry.Pos
@@ -20,11 +20,11 @@ import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
 /** A payee's details, headed by the payee's name, with a button to see the payee's settings. */
-class PayeeDetailsScreen(
+class PayeeRegisterScreen(
     scope: ScreenScope,
-    route: Route.PayeeDetails,
+    route: Route.PayeeRegister,
 ) : VBox(Spacing.CONTROL_SPACING) {
-    private val viewModel: PayeeDetailsViewModel = scope.viewModel { parametersOf(route) }
+    private val viewModel: PayeeRegisterViewModel = scope.viewModel { parametersOf(route) }
 
     private val headingProgress = smallProgressIndicator()
 
@@ -57,7 +57,7 @@ class PayeeDetailsScreen(
         scope.collect(viewModel.state, ::render)
     }
 
-    private fun render(state: PayeeDetailsUiState) {
+    private fun render(state: PayeeRegisterUiState) {
         val headerContent = when (val payee = state.payee) {
             LoadState.Loading -> headingProgress
             LoadState.Error -> headingError
