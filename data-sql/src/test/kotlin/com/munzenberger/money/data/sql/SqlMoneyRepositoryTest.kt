@@ -12,7 +12,7 @@ import com.munzenberger.money.data.api.account.AccountTypeId
 import com.munzenberger.money.data.api.bank.Bank
 import com.munzenberger.money.data.api.bank.BankId
 import com.munzenberger.money.data.api.payee.Payee
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
@@ -120,7 +120,8 @@ class SqlMoneyRepositoryTest {
             add(account)
             add(transaction)
         }
-        val entry = repository.registerEntriesForAccount(account.id).first().single() as RegisterEntry.Transaction
+        val entry =
+            repository.registerEntriesForAccount(account.id).first().single() as AccountRegisterEntry.Transaction
         assertEquals(transaction.id, entry.transactionId)
         assertEquals(Money(1000), entry.balance)
     }

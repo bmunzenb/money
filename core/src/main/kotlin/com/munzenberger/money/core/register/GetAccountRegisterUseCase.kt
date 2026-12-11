@@ -5,7 +5,7 @@ import com.munzenberger.money.core.requireFound
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.account.AccountId
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.today
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import kotlinx.coroutines.flow.Flow
@@ -67,7 +67,7 @@ private fun RegisterDateFilter.matches(date: LocalDate, today: LocalDate): Boole
         RegisterDateFilter.Last12Months -> date >= today.minus(LAST_12_MONTHS, DateTimeUnit.MONTH)
     }
 
-private fun RegisterStatusFilter.matches(entry: RegisterEntry): Boolean =
+private fun RegisterStatusFilter.matches(entry: AccountRegisterEntry): Boolean =
     when (this) {
         RegisterStatusFilter.AllTransactions -> true
         RegisterStatusFilter.UnreconciledTransactions -> entry.status.value != TransactionStatusConstant.Reconciled

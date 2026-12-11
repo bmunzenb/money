@@ -110,5 +110,5 @@ A transaction's entries (`CategoryEntry` and `TransferEntry`, both `TransactionE
 the transaction's account by their `amount`. A `TransferEntry` also changes the balance of its own `accountId` by the
 negation of its `amount`.
 
-`RegisterEntry` isn't stored: it's a read model that `RegisterRepository` builds from these entities for an account's
-register, with a running balance.
+`AccountRegisterEntry` isn't stored: it's a read model that `RegisterRepository` builds from these entities for an
+account's register, with a running balance.

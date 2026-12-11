@@ -10,7 +10,7 @@ import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import kotlinx.datetime.LocalDate
 
-sealed class RegisterEntry {
+sealed class AccountRegisterEntry {
     abstract val transactionId: TransactionId
     abstract val payeeId: PayeeId?
     abstract val payeeName: String?
@@ -32,7 +32,7 @@ sealed class RegisterEntry {
         override val memo: String?,
         override val status: TransactionStatus,
         val entries: List<Entry>,
-    ) : RegisterEntry() {
+    ) : AccountRegisterEntry() {
 
         sealed class Entry {
             abstract val amount: Money
@@ -69,5 +69,5 @@ sealed class RegisterEntry {
         /** The account of the transaction this transfer is part of, which the transfer's amount moves to. */
         val accountId: AccountId,
         val accountName: String,
-    ) : RegisterEntry()
+    ) : AccountRegisterEntry()
 }

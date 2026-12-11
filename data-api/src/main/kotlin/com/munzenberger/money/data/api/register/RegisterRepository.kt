@@ -6,7 +6,7 @@ import com.munzenberger.money.data.api.payee.PayeeId
 import kotlinx.coroutines.flow.Flow
 
 interface RegisterRepository {
-    fun registerEntriesForAccount(accountId: AccountId): Flow<List<RegisterEntry>>
+    fun registerEntriesForAccount(accountId: AccountId): Flow<List<AccountRegisterEntry>>
 
     /**
      * The category entries in the category with [categoryId] or any of its descendant categories, from every account,

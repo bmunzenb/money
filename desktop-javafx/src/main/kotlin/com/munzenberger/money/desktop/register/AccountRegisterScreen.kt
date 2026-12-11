@@ -2,7 +2,7 @@ package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.desktop.components.AccountBalanceView
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
@@ -120,8 +120,8 @@ class AccountRegisterScreen(
         preferences,
         onEntryClick = { entry ->
             when (entry) {
-                is RegisterEntry.Transaction -> viewModel.onTransactionClick(entry.transactionId)
-                is RegisterEntry.Transfer -> viewModel.onTransferClick(entry.transferEntryId)
+                is AccountRegisterEntry.Transaction -> viewModel.onTransactionClick(entry.transactionId)
+                is AccountRegisterEntry.Transfer -> viewModel.onTransferClick(entry.transferEntryId)
             }
         },
         onDeleteTransactionClick = viewModel::onDeleteTransactionClick,

@@ -1,7 +1,7 @@
 package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
-import com.munzenberger.money.data.api.register.RegisterEntry
+import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.desktop.categories.categoryPathText
@@ -55,16 +55,16 @@ import java.time.LocalDate
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
-    private val onEntryClick: (RegisterEntry) -> Unit,
+    private val onEntryClick: (AccountRegisterEntry) -> Unit,
     private val onDeleteTransactionClick: (TransactionId) -> Unit,
     private val onTransferTransactionClick: (TransactionId) -> Unit,
-): TableView<RegisterEntry>() {
+): TableView<AccountRegisterEntry>() {
 
     private val numberColumn = column(id = "number", titleKey = "register_number_column_title") {
         it.number.orEmpty()
     }
 
-    private val dateColumn = dateColumn<RegisterEntry>(id = "date", titleKey = "register_date_column_title") {
+    private val dateColumn = dateColumn<AccountRegisterEntry>(id = "date", titleKey = "register_date_column_title") {
         it.date
     }
 
@@ -101,7 +101,7 @@ class AccountRegisterTable(
 
     // The entries in the register's order. The table shows them through a sorted list bound to its sort order, so new
     // entries are sorted as they're shown.
-    private val registerEntries = FXCollections.observableArrayList<RegisterEntry>()
+    private val registerEntries = FXCollections.observableArrayList<AccountRegisterEntry>()
 
     init {
         items = SortedList(registerEntries).apply {
@@ -128,7 +128,7 @@ class AccountRegisterTable(
                     onEntryClick(it)
                     event.consume()
                 }
-                KeyCode.DELETE -> (selectionModel.selectedItem as? RegisterEntry.Transaction)?.let {
+                KeyCode.DELETE -> (selectionModel.selectedItem as? AccountRegisterEntry.Transaction)?.let {
                     onDeleteTransactionClick(it.transactionId)
                     event.consume()
                 }
@@ -141,7 +141,7 @@ class AccountRegisterTable(
      * Shows [entries], replacing the ones shown, with amount columns named for [amountColumns], and balances as the
      * amount owed if [balanceOwed] is true. A null [amountColumns] or [balanceOwed] keeps what's shown.
      */
-    fun show(entries: List<RegisterEntry>, amountColumns: RegisterAmountColumns?, balanceOwed: Boolean?) {
+    fun show(entries: List<AccountRegisterEntry>, amountColumns: RegisterAmountColumns?, balanceOwed: Boolean?) {
         val balanceOwedChanged = balanceOwed != null && balanceOwed != this.balanceOwed
         balanceOwed?.let { this.balanceOwed = it }
         if (entries != registerEntries) {
@@ -158,13 +158,13 @@ class AccountRegisterTable(
         increaseColumn.text = amountColumns.increaseTitle
     }
 
-    private fun column(id: String, titleKey: String, value: (RegisterEntry) -> String) =
+    private fun column(id: String, titleKey: String, value: (AccountRegisterEntry) -> String) =
         textColumn(id, titleKey, value)
 
     // A right-aligned column of amounts, with negative amounts in red. Only the balance column has any, since the
     // others show their amounts as positive values.
-    private fun amountColumn(id: String, title: String = "", value: (RegisterEntry) -> Money?) =
-        TableColumn<RegisterEntry, Money?>(title).apply {
+    private fun amountColumn(id: String, title: String = "", value: (AccountRegisterEntry) -> Money?) =
+        TableColumn<AccountRegisterEntry, Money?>(title).apply {
             this.id = id
             styleClass += "amount-column"
             setCellValueFactory { features -> ReadOnlyObjectWrapper(features.value?.let(value)) }
@@ -174,14 +174,14 @@ class AccountRegisterTable(
     // Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is
     // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
     // menu and shows their entry's details on a double click.
-    private inner class AccountRegisterTableRow : TableRow<RegisterEntry>() {
+    private inner class AccountRegisterTableRow : TableRow<AccountRegisterEntry>() {
         // The row reuses its menus for whichever entry it shows: a transfer's shows its details or those of the
         // transaction it belongs to, and a transaction's can also delete it.
         private val transferContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title")),
             MenuItem(strings.getString("register_transfer_transaction_menu_item_title")).apply {
                 setOnAction {
-                    (item as? RegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
+                    (item as? AccountRegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
                 }
             },
         )
@@ -191,7 +191,7 @@ class AccountRegisterTable(
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
                 setOnAction {
-                    (item as? RegisterEntry.Transaction)?.let { onDeleteTransactionClick(it.transactionId) }
+                    (item as? AccountRegisterEntry.Transaction)?.let { onDeleteTransactionClick(it.transactionId) }
                 }
             },
         )
@@ -209,7 +209,7 @@ class AccountRegisterTable(
             }
         }
 
-        override fun updateItem(item: RegisterEntry?, empty: Boolean) {
+        override fun updateItem(item: AccountRegisterEntry?, empty: Boolean) {
             super.updateItem(item, empty)
             pseudoClassStateChanged(
                 FUTURE_PSEUDO_CLASS,
@@ -217,8 +217,8 @@ class AccountRegisterTable(
             )
             contextMenu = when {
                 empty -> null
-                item is RegisterEntry.Transaction -> transactionContextMenu
-                item is RegisterEntry.Transfer -> transferContextMenu
+                item is AccountRegisterEntry.Transaction -> transactionContextMenu
+                item is AccountRegisterEntry.Transfer -> transferContextMenu
                 else -> null
             }
         }
@@ -233,16 +233,16 @@ class AccountRegisterTable(
 }
 
 /** The entry's category, or the account it transfers to, or null if it has neither. */
-private fun RegisterEntry.category(): String? = when (this) {
-    is RegisterEntry.Transaction -> when (entries.size) {
+private fun AccountRegisterEntry.category(): String? = when (this) {
+    is AccountRegisterEntry.Transaction -> when (entries.size) {
         0 -> null
         1 -> entries.single().title()
         else -> strings.getString("register_split_value")
     }
-    is RegisterEntry.Transfer -> strings.getString("register_transfer_value", accountName)
+    is AccountRegisterEntry.Transfer -> strings.getString("register_transfer_value", accountName)
 }
 
-private fun RegisterEntry.Transaction.Entry.title(): String = when (this) {
-    is RegisterEntry.Transaction.Entry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
-    is RegisterEntry.Transaction.Entry.Transfer -> strings.getString("register_transfer_value", accountName)
+private fun AccountRegisterEntry.Transaction.Entry.title(): String = when (this) {
+    is AccountRegisterEntry.Transaction.Entry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
+    is AccountRegisterEntry.Transaction.Entry.Transfer -> strings.getString("register_transfer_value", accountName)
 }
