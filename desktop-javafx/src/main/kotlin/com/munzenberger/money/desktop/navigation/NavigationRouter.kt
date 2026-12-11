@@ -32,15 +32,6 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
             Destination.Dialog(screen, strings.getString("account_settings_title"), screen::onCloseRequest)
         }
         is Route.AccountRegister -> Destination.Screen(AccountRegisterScreen(scope, route))
-        Route.CategoryList -> Destination.Screen(CategoryListScreen(scope))
-        is Route.NewCategory -> CategorySettingsScreen(scope, route).let { screen ->
-            Destination.Dialog(screen, strings.getString("new_category_title"), screen::onCloseRequest)
-        }
-        is Route.CategorySettings -> CategorySettingsScreen(scope, route).let { screen ->
-            Destination.Dialog(screen, strings.getString("category_settings_title"), screen::onCloseRequest)
-        }
-        is Route.CategoryDetails -> Destination.Screen(CategoryDetailsScreen(scope, route))
-        Route.PayeeList -> Destination.Screen(PayeeListScreen(scope))
         is Route.NewTransaction -> TransactionDetailsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("new_transaction_title"), screen::onCloseRequest)
         }
@@ -53,6 +44,18 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         is Route.TransferDetails -> TransferDetailsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("transfer_details_title"), screen::onCloseRequest)
         }
+        Route.CategoryList -> Destination.Screen(CategoryListScreen(scope))
+        is Route.NewCategory -> CategorySettingsScreen(scope, route).let { screen ->
+            Destination.Dialog(screen, strings.getString("new_category_title"), screen::onCloseRequest)
+        }
+        is Route.CategorySettings -> CategorySettingsScreen(scope, route).let { screen ->
+            Destination.Dialog(screen, strings.getString("category_settings_title"), screen::onCloseRequest)
+        }
+        is Route.CategoryDetails -> Destination.Screen(CategoryDetailsScreen(scope, route))
+        Route.PayeeList -> Destination.Screen(PayeeListScreen(scope))
+        Route.NewPayee -> Destination.Dialog(placeholderScreen(route), strings.getString("new_payee_title"))
+        is Route.PayeeSettings ->
+            Destination.Dialog(placeholderScreen(route), strings.getString("payee_settings_title"))
         Route.Portfolio -> Destination.Screen(placeholderScreen(route))
         Route.Schedule -> Destination.Screen(placeholderScreen(route))
     }
