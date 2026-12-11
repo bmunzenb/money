@@ -9,6 +9,9 @@ CREATE TABLE Payee (
 selectAll:
 SELECT id, name, memo FROM Payee;
 
+selectById:
+SELECT id, name, memo FROM Payee WHERE id = ?;
+
 insert:
 INSERT INTO Payee (id, name, memo) VALUES (?, ?, ?);
 
