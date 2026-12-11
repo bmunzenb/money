@@ -1,26 +1,52 @@
 package com.munzenberger.money.desktop.payees
 
+import com.munzenberger.money.desktop.components.ScreenHeading
+import com.munzenberger.money.desktop.components.errorLabel
+import com.munzenberger.money.desktop.components.smallProgressIndicator
 import com.munzenberger.money.desktop.navigation.ScreenScope
+import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.desktop.theme.Spacing
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.payees.PayeeDetailsUiState
 import com.munzenberger.money.presentation.payees.PayeeDetailsViewModel
+import com.munzenberger.money.presentation.state.LoadState
 import javafx.geometry.Insets
+import javafx.geometry.Pos
+import javafx.scene.layout.HBox
 import javafx.scene.layout.VBox
 import org.koin.core.parameter.parametersOf
 
-/** A payee's details, shown blank for now. */
+/** A payee's details, headed by the payee's name. */
 class PayeeDetailsScreen(
     scope: ScreenScope,
     route: Route.PayeeDetails,
 ) : VBox(Spacing.CONTROL_SPACING) {
     private val viewModel: PayeeDetailsViewModel = scope.viewModel { parametersOf(route) }
 
+    private val headingProgress = smallProgressIndicator()
+
+    private val heading = ScreenHeading("")
+
+    private val headingError = errorLabel(strings.getString("payee_load_error_message"))
+
+    // Holds the progress indicator while the payee loads, its name once it has, or the error message if it can't be
+    // loaded or no longer exists.
+    private val header = HBox().apply {
+        alignment = Pos.CENTER_LEFT
+    }
+
     init {
         padding = Insets(Spacing.SCREEN_PADDING)
+        children.setAll(header)
         scope.collect(viewModel.state, ::render)
     }
 
-    @Suppress("UnusedParameter") // The screen's content will render the state once it exists.
-    private fun render(state: PayeeDetailsUiState) = Unit
+    private fun render(state: PayeeDetailsUiState) {
+        val headerContent = when (val payee = state.payee) {
+            LoadState.Loading -> headingProgress
+            LoadState.Error -> headingError
+            is LoadState.Loaded -> heading.apply { text = payee.value.name }
+        }
+        header.children.setAll(headerContent)
+    }
 }
