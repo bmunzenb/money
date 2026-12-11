@@ -32,6 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -146,6 +147,37 @@ class SqlPayeeRepositoryTest {
         repository.add(payee)
         repository.remove(payee)
         assertTrue(repository.payees.first().isEmpty())
+    }
+
+    @Test
+    fun `payeeById emits null when no payee has the id`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        repository.add(Payee(name = "Other"))
+        assertNull(repository.payeeById(PayeeId()).first())
+    }
+
+    @Test
+    fun `payeeById emits the payee with the id`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        val payee = Payee(name = "Grocery Store", memo = "Weekly")
+        repository.add(Payee(name = "Utility"))
+        repository.add(payee)
+        assertEquals(payee, repository.payeeById(payee.id).first())
+    }
+
+    @Test
+    fun `payeeById re-emits when the payee is updated and null when it's removed`() = runTest {
+        val repository = createRepository(UnconfinedTestDispatcher(testScheduler))
+        val payee = Payee(name = "Grocery Store")
+        repository.add(payee)
+        val emissions = mutableListOf<Payee?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.payeeById(payee.id).toList(emissions)
+        }
+        val updated = payee.copy(name = "Renamed", memo = "A memo")
+        repository.update(updated)
+        repository.removeById(payee.id)
+        assertEquals(listOf(payee, updated, null), emissions)
     }
 
     private class LastTransactionFixture(dispatcher: CoroutineDispatcher) {

@@ -2,6 +2,7 @@ package com.munzenberger.money.data.sql.payee
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.payee.PayeeRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.coroutines.CoroutineContext
+import kotlin.uuid.Uuid
 
 internal class SqlPayeeRepository(
     private val database: MoneyDatabase,
@@ -20,24 +22,19 @@ internal class SqlPayeeRepository(
 ) : PayeeRepository, PayeeWriter {
 
     override val payees: Flow<List<Payee>> = database.payeeQueries
-        .selectAll { id, name, memo ->
-            Payee(
-                id = PayeeId(id),
-                name = name,
-                memo = memo,
-            )
-        }
+        .selectAll(::payee)
         .asFlow()
         .mapToList(context)
+
+    override fun payeeById(payeeId: PayeeId): Flow<Payee?> = database.payeeQueries
+        .selectById(payeeId.value, ::payee)
+        .asFlow()
+        .mapToOneOrNull(context)
 
     override val payeesWithLastTransactionDate: Flow<List<PayeeWithLastTransactionDate>> = database.payeeQueries
         .selectAllWithLastTransactionDate { id, name, memo, lastTransactionDate ->
             PayeeWithLastTransactionDate(
-                payee = Payee(
-                    id = PayeeId(id),
-                    name = name,
-                    memo = memo,
-                ),
+                payee = payee(id, name, memo),
                 lastTransactionDate = lastTransactionDate?.let { LocalDate.fromEpochDays(it) },
             )
         }
@@ -64,3 +61,10 @@ internal class SqlPayeeRepository(
         database.payeeQueries.deleteById(payeeId.value)
     }
 }
+
+/** Maps a row of `selectAll` or `selectById`, which select the same columns, to a [Payee]. */
+private fun payee(id: Uuid, name: String, memo: String?) = Payee(
+    id = PayeeId(id),
+    name = name,
+    memo = memo,
+)

@@ -12,6 +12,7 @@ import com.munzenberger.money.core.category.GetCategoryPathUseCase
 import com.munzenberger.money.core.category.GetCategoryUseCase
 import com.munzenberger.money.core.category.UpdateCategoryUseCase
 import com.munzenberger.money.core.demo.PopulateDemoDataUseCase
+import com.munzenberger.money.core.payee.GetPayeeUseCase
 import com.munzenberger.money.core.payee.GetPayeesUseCase
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
@@ -67,6 +68,7 @@ val presentationModule = module {
     factory { GetCategoryPathUseCase() }
     factory { GetCategoryRegisterUseCase() }
     factory { UpdateCategoryUseCase() }
+    factory { GetPayeeUseCase() }
     factory { GetPayeesUseCase() }
     factory { PopulateDemoDataUseCase() }
 
@@ -78,7 +80,7 @@ val presentationModule = module {
     viewModel { params -> CategorySettingsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> CategoryDetailsViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { PayeeListViewModel(get(), get(), get()) }
-    viewModel { params -> PayeeSettingsViewModel(params.get(), get()) }
+    viewModel { params -> PayeeSettingsViewModel(params.get(), get(), get(), get()) }
     viewModel { AppNavigationRailViewModel(get()) }
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }
