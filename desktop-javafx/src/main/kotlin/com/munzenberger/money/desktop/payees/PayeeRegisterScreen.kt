@@ -1,5 +1,6 @@
 package com.munzenberger.money.desktop.payees
 
+import com.munzenberger.money.desktop.components.CaptionedScreenHeader
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
 import com.munzenberger.money.desktop.components.smallProgressIndicator
@@ -32,11 +33,9 @@ class PayeeRegisterScreen(
 
     private val headingError = errorLabel(strings.getString("payee_load_error_message"))
 
-    // Holds the progress indicator while the payee loads, its name once it has, or the error message if it can't be
-    // loaded or no longer exists.
-    private val header = HBox().apply {
-        alignment = Pos.CENTER_LEFT
-    }
+    // Below the caption naming the screen's kind, holds the progress indicator while the payee loads, its name once
+    // it has, or the error message if it can't be loaded or no longer exists.
+    private val header = CaptionedScreenHeader(strings.getString("payee_register_caption"))
 
     private val payeeSettingsButton = Button(strings.getString("payee_settings_button_title")).apply {
         isDisable = true
@@ -63,7 +62,7 @@ class PayeeRegisterScreen(
             LoadState.Error -> headingError
             is LoadState.Loaded -> heading.apply { text = payee.value.name }
         }
-        header.children.setAll(headerContent)
+        header.show(headerContent)
 
         payeeSettingsButton.isDisable = !state.canOpenPayeeSettings
     }

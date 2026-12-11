@@ -1,6 +1,7 @@
 package com.munzenberger.money.desktop.categories
 
 import com.munzenberger.money.desktop.components.AccountBalanceView
+import com.munzenberger.money.desktop.components.CaptionedScreenHeader
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
 import com.munzenberger.money.desktop.components.smallProgressIndicator
@@ -46,11 +47,9 @@ class CategoryRegisterScreen(
 
     private val headingError = errorLabel(strings.getString("category_load_error_message"))
 
-    // Holds the progress indicator while the category loads, its full path once it has, or the error message if it
-    // can't be loaded or no longer exists.
-    private val header = HBox().apply {
-        alignment = Pos.CENTER_LEFT
-    }
+    // Below the caption naming the screen's kind, holds the progress indicator while the category loads, its full path
+    // once it has, or the error message if it can't be loaded or no longer exists.
+    private val header = CaptionedScreenHeader(strings.getString("category_register_caption"))
 
     private val includeSubcategoriesCheckBox =
         CheckBox(strings.getString("category_include_subcategories_label")).apply {
@@ -107,7 +106,7 @@ class CategoryRegisterScreen(
             LoadState.Error -> headingError
             is LoadState.Loaded -> heading.apply { text = categoryPathText(category.value.categories.map { it.name }) }
         }
-        header.children.setAll(headerContent)
+        header.show(headerContent)
 
         includeSubcategoriesCheckBox.isSelected = state.includeSubcategories
         categorySettingsButton.isDisable = !state.canOpenCategorySettings

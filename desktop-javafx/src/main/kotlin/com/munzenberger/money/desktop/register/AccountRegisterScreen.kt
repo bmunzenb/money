@@ -4,6 +4,7 @@ import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.desktop.components.AccountBalanceView
+import com.munzenberger.money.desktop.components.CaptionedScreenHeader
 import com.munzenberger.money.desktop.components.ScreenHeading
 import com.munzenberger.money.desktop.components.errorLabel
 import com.munzenberger.money.desktop.components.smallProgressIndicator
@@ -51,11 +52,9 @@ class AccountRegisterScreen(
 
     private val headingError = errorLabel(strings.getString("account_load_error_message"))
 
-    // Holds the progress indicator while the account loads, its name once it has, or the error message if it can't be
-    // loaded or no longer exists.
-    private val header = HBox().apply {
-        alignment = Pos.CENTER_LEFT
-    }
+    // Below the caption naming the screen's kind, holds the progress indicator while the account loads, its name once
+    // it has, or the error message if it can't be loaded or no longer exists.
+    private val header = CaptionedScreenHeader(strings.getString("account_register_caption"))
 
     // Choosing the filter the state already has, as render does, leaves the ViewModel's filter unchanged.
     private val statusFilterComboBox = ComboBox<RegisterStatusFilter>().apply {
@@ -154,7 +153,7 @@ class AccountRegisterScreen(
             LoadState.Error -> headingError
             is LoadState.Loaded -> heading.apply { text = register.value.account.name }
         }
-        header.children.setAll(headerContent)
+        header.show(headerContent)
 
         statusFilterComboBox.value = state.statusFilter
         dateFilterComboBox.value = state.dateFilter
