@@ -5,6 +5,7 @@ import com.munzenberger.money.desktop.accounts.AccountListScreen
 import com.munzenberger.money.desktop.categories.CategoryDetailsScreen
 import com.munzenberger.money.desktop.categories.CategoryListScreen
 import com.munzenberger.money.desktop.categories.CategorySettingsScreen
+import com.munzenberger.money.desktop.payees.PayeeDetailsScreen
 import com.munzenberger.money.desktop.payees.PayeeListScreen
 import com.munzenberger.money.desktop.payees.PayeeSettingsScreen
 import com.munzenberger.money.desktop.register.AccountRegisterScreen
@@ -60,6 +61,7 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
         is Route.PayeeSettings -> PayeeSettingsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("payee_settings_title"), screen::onCloseRequest)
         }
+        is Route.PayeeDetails -> Destination.Screen(PayeeDetailsScreen(scope, route))
         Route.Portfolio -> Destination.Screen(placeholderScreen(route))
         Route.Schedule -> Destination.Screen(placeholderScreen(route))
     }
