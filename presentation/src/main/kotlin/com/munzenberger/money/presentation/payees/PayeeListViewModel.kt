@@ -2,6 +2,7 @@ package com.munzenberger.money.presentation.payees
 
 import androidx.lifecycle.ViewModel
 import com.munzenberger.money.core.payee.GetPayeesUseCase
+import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -21,5 +22,9 @@ class PayeeListViewModel(
 
     fun onAddPayeeClick() {
         navigator.navigate { add(Route.NewPayee) }
+    }
+
+    fun onPayeeSettingsClick(payee: Payee) {
+        navigator.navigate { add(Route.PayeeSettings(payee.id)) }
     }
 }

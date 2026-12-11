@@ -53,7 +53,10 @@ class PayeeListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING), KoinC
     // The table's placeholder when the payees have loaded with none.
     private val emptyMessage = Label(strings.getString("payee_list_empty_message"))
 
-    private val payeeTable = PayeeListTable(preferences).apply {
+    private val payeeTable = PayeeListTable(
+        preferences = preferences,
+        onPayeeSettingsClick = viewModel::onPayeeSettingsClick,
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 
