@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.payee.GetPayeeUseCase
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.toLoadStates
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +18,7 @@ class PayeeDetailsViewModel(
     private val route: Route.PayeeDetails,
     repositoryController: MoneyRepositoryController,
     getPayee: GetPayeeUseCase,
+    private val navigator: Navigator,
 ) : ViewModel() {
 
     /**
@@ -32,4 +34,9 @@ class PayeeDetailsViewModel(
             started = SharingStarted.WhileSubscribed(),
             initialValue = PayeeDetailsUiState(),
         )
+
+    fun onPayeeSettingsClick() {
+        if (!state.value.canOpenPayeeSettings) return
+        navigator.navigate { add(Route.PayeeSettings(route.payeeId)) }
+    }
 }

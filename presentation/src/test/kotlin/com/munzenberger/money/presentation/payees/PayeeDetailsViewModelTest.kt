@@ -6,6 +6,7 @@ import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
+import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
 import io.mockk.every
@@ -25,6 +26,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PayeeDetailsViewModelTest {
@@ -46,12 +49,13 @@ class PayeeDetailsViewModelTest {
     private val getPayee = mockk<GetPayeeUseCase> {
         every { this@mockk(any(), any()) } returns emptyFlow()
     }
+    private val navigator = Navigator()
 
     private val payee = Payee(name = "Grocery Store")
 
     private suspend fun viewModel(connect: Boolean = true): PayeeDetailsViewModel {
         if (connect) fixture.connect(repository)
-        return PayeeDetailsViewModel(Route.PayeeDetails(payee.id), fixture.controller, getPayee)
+        return PayeeDetailsViewModel(Route.PayeeDetails(payee.id), fixture.controller, getPayee, navigator)
     }
 
     @Test
@@ -114,5 +118,52 @@ class PayeeDetailsViewModelTest {
 
             assertEquals(PayeeDetailsUiState(payee = LoadState.Error), awaitItem())
         }
+    }
+
+    @Test
+    fun `onPayeeSettingsClick pushes the payee settings route for the route's payee`() = runTest {
+        every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
+        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertTrue(expectMostRecentItem().canOpenPayeeSettings)
+
+            viewModel.onPayeeSettingsClick()
+        }
+
+        assertEquals(listOf(Route.PayeeDetails(payee.id), Route.PayeeSettings(payee.id)), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onPayeeSettingsClick does nothing while the payee loads`() = runTest {
+        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertFalse(expectMostRecentItem().canOpenPayeeSettings)
+
+            viewModel.onPayeeSettingsClick()
+        }
+
+        assertEquals(listOf(Route.PayeeDetails(payee.id)), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onPayeeSettingsClick does nothing when the payee can't be loaded`() = runTest {
+        every { getPayee(repository, payee.id) } returns flowOf(Result.failure(EntityNotFoundException("No payee")))
+        navigator.navigate { clear(); add(Route.PayeeDetails(payee.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertFalse(expectMostRecentItem().canOpenPayeeSettings)
+
+            viewModel.onPayeeSettingsClick()
+        }
+
+        assertEquals(listOf(Route.PayeeDetails(payee.id)), navigator.backStack.value)
     }
 }

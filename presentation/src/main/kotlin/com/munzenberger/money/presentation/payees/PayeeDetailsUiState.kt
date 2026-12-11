@@ -9,4 +9,8 @@ import com.munzenberger.money.presentation.state.LoadState
  */
 data class PayeeDetailsUiState(
     val payee: LoadState<Payee> = LoadState.Loading,
-)
+) {
+    /** Whether the payee's settings can be opened: once the payee is loaded, so there's a payee to edit. */
+    val canOpenPayeeSettings: Boolean
+        get() = payee is LoadState.Loaded
+}
