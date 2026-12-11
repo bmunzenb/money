@@ -24,6 +24,10 @@ class PayeeListViewModel(
         navigator.navigate { add(Route.NewPayee) }
     }
 
+    fun onPayeeClick(payee: Payee) {
+        navigator.navigate { add(Route.PayeeDetails(payee.id)) }
+    }
+
     fun onPayeeSettingsClick(payee: Payee) {
         navigator.navigate { add(Route.PayeeSettings(payee.id)) }
     }

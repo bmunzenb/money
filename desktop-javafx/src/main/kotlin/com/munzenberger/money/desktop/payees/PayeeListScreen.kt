@@ -55,6 +55,7 @@ class PayeeListScreen(scope: ScreenScope) : VBox(Spacing.CONTROL_SPACING), KoinC
 
     private val payeeTable = PayeeListTable(
         preferences = preferences,
+        onPayeeClick = viewModel::onPayeeClick,
         onPayeeSettingsClick = viewModel::onPayeeSettingsClick,
     ).apply {
         setVgrow(this, Priority.ALWAYS)
