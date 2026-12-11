@@ -6,6 +6,7 @@ import com.munzenberger.money.presentation.navigation.Route
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * The payee form, shown at [route]. For [Route.PayeeSettings], it will edit that payee; for [Route.NewPayee], it will
@@ -17,8 +18,12 @@ class PayeeSettingsViewModel(
     private val navigator: Navigator,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PayeeSettingsUiState)
+    private val _state = MutableStateFlow(PayeeSettingsUiState())
     val state: StateFlow<PayeeSettingsUiState> = _state.asStateFlow()
+
+    fun onNameChange(name: String) {
+        _state.update { it.copy(name = name) }
+    }
 
     fun onBackClick() {
         navigator.back(from = route)

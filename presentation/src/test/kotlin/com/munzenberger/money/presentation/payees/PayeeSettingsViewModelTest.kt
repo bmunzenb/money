@@ -12,6 +12,20 @@ class PayeeSettingsViewModelTest {
     private fun viewModel(route: Route.PayeeFormRoute = Route.NewPayee) = PayeeSettingsViewModel(route, navigator)
 
     @Test
+    fun `the name starts blank`() {
+        assertEquals("", viewModel().state.value.name)
+    }
+
+    @Test
+    fun `onNameChange updates the name`() {
+        val viewModel = viewModel()
+
+        viewModel.onNameChange("Grocery Store")
+
+        assertEquals("Grocery Store", viewModel.state.value.name)
+    }
+
+    @Test
     fun `onBackClick pops the payee form route from the back stack`() {
         navigator.navigate { clear(); add(Route.PayeeList); add(Route.NewPayee) }
 

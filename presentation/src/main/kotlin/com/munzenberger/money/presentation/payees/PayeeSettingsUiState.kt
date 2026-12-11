@@ -1,4 +1,6 @@
 package com.munzenberger.money.presentation.payees
 
-// Empty until the payee form has fields; it becomes a data class when it does.
-data object PayeeSettingsUiState
+/** The payee form, for adding a new payee or editing an existing one. */
+data class PayeeSettingsUiState(
+    val name: String = "",
+)
