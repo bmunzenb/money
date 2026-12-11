@@ -9,6 +9,7 @@ import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
+import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.data.api.register.RegisterEntry
 import com.munzenberger.money.data.api.register.RegisterRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
@@ -32,7 +33,8 @@ import kotlin.uuid.Uuid
  * parent transaction's date and created time). Each entry's balance is the account's initial balance
  * plus the amounts of every entry up to and including it.
  *
- * Also builds a category's register from the category entries in it and in its descendant categories.
+ * Also builds a category's register from the category entries in it and in its descendant categories, and a payee's
+ * register from the transactions with it.
  */
 internal class SqlRegisterRepository(
     private val database: MoneyDatabase,
@@ -45,7 +47,7 @@ internal class SqlRegisterRepository(
     override fun registerEntriesForAccount(accountId: AccountId): Flow<List<RegisterEntry>> {
         val id = accountId.value
         return combine(
-            initialBalance(id).asFlow().mapToOneOrNull(context),
+            database.registerQueries.selectInitialBalance(id).asFlow().mapToOneOrNull(context),
             transactionRows(id).asFlow().mapToList(context),
             categoryEntries(id),
             transferEntryRows(id).asFlow().mapToList(context),
@@ -72,6 +74,30 @@ internal class SqlRegisterRepository(
             val categoriesById = categoryRows.associateBy { it.id }
             entryRows.map { it.toEntry(ancestorCategoryNames(it.categoryId.value, categoriesById)) }
         }
+
+    override fun registerEntriesForPayee(payeeId: PayeeId): Flow<List<PayeeRegisterEntry>> =
+        database.registerQueries
+            .selectPayeeRegisterEntries(payeeId.value) {
+                transactionId,
+                accountId,
+                accountName,
+                date,
+                entryPayeeId,
+                payeeName,
+                amount,
+                ->
+                PayeeRegisterEntry(
+                    transactionId = TransactionId(transactionId),
+                    accountId = AccountId(accountId),
+                    accountName = accountName,
+                    date = LocalDate.fromEpochDays(date),
+                    payeeId = PayeeId(entryPayeeId),
+                    payeeName = payeeName,
+                    amount = Money(amount),
+                )
+            }
+            .asFlow()
+            .mapToList(context)
 
     /** The category register's rows, already in register order, before their categories' ancestors are known. */
     private fun categoryRegisterRows(categoryId: Uuid): Query<CategoryRegisterRow> =
@@ -101,9 +127,6 @@ internal class SqlRegisterRepository(
                     amount = Money(amount),
                 )
             }
-
-    private fun initialBalance(accountId: Uuid): Query<Long> =
-        database.registerQueries.selectInitialBalance(accountId)
 
     private fun transactionRows(accountId: Uuid): Query<TransactionRow> =
         database.registerQueries
