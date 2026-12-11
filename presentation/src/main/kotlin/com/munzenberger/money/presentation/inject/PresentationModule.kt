@@ -86,7 +86,7 @@ val presentationModule = module {
     viewModel { params -> CategoryDetailsViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { PayeeListViewModel(get(), get(), get()) }
     viewModel { params -> PayeeSettingsViewModel(params.get(), get(), get(), get(), get(), get()) }
-    viewModel { params -> PayeeDetailsViewModel(params.get()) }
+    viewModel { params -> PayeeDetailsViewModel(params.get(), get(), get()) }
     viewModel { AppNavigationRailViewModel(get()) }
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }

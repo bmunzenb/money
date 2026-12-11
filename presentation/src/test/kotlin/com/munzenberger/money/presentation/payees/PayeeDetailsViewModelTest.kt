@@ -1,16 +1,118 @@
 package com.munzenberger.money.presentation.payees
 
-import com.munzenberger.money.data.api.payee.PayeeId
+import app.cash.turbine.test
+import com.munzenberger.money.core.payee.GetPayeeUseCase
+import com.munzenberger.money.data.api.EntityNotFoundException
+import com.munzenberger.money.data.api.MoneyRepository
+import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Route
+import com.munzenberger.money.presentation.state.LoadState
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PayeeDetailsViewModelTest {
 
-    @Test
-    fun `state starts blank`() {
-        val viewModel = PayeeDetailsViewModel(Route.PayeeDetails(PayeeId()))
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+    }
 
-        assertEquals(PayeeDetailsUiState, viewModel.state.value)
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private val fixture = MoneyRepositoryControllerFixture()
+    private val repository = mockk<MoneyRepository>(relaxUnitFun = true)
+
+    // Emits nothing unless a test stubs it, so the payee stays loading.
+    private val getPayee = mockk<GetPayeeUseCase> {
+        every { this@mockk(any(), any()) } returns emptyFlow()
+    }
+
+    private val payee = Payee(name = "Grocery Store")
+
+    private suspend fun viewModel(connect: Boolean = true): PayeeDetailsViewModel {
+        if (connect) fixture.connect(repository)
+        return PayeeDetailsViewModel(Route.PayeeDetails(payee.id), fixture.controller, getPayee)
+    }
+
+    @Test
+    fun `state stays loading while no repository is open`() = runTest {
+        viewModel(connect = false).state.test {
+            assertEquals(PayeeDetailsUiState(), awaitItem())
+            runCurrent()
+            expectNoEvents()
+        }
+
+        verify(exactly = 0) { getPayee(any(), any()) }
+    }
+
+    @Test
+    fun `state loads the route's payee`() = runTest {
+        every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
+
+        viewModel().state.test {
+            assertEquals(PayeeDetailsUiState(), awaitItem())
+            assertEquals(PayeeDetailsUiState(payee = LoadState.Loaded(payee)), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state follows changes to the payee`() = runTest {
+        val results = MutableStateFlow(Result.success(payee))
+        every { getPayee(repository, payee.id) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            val renamed = payee.copy(name = "Supermarket")
+            results.value = Result.success(renamed)
+
+            assertEquals(PayeeDetailsUiState(payee = LoadState.Loaded(renamed)), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state is an error when there's no such payee`() = runTest {
+        every { getPayee(repository, payee.id) } returns flowOf(Result.failure(EntityNotFoundException("No payee")))
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(PayeeDetailsUiState(payee = LoadState.Error), expectMostRecentItem())
+        }
+    }
+
+    @Test
+    fun `state is an error when the payee is removed`() = runTest {
+        val results = MutableStateFlow(Result.success(payee))
+        every { getPayee(repository, payee.id) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            results.value = Result.failure(EntityNotFoundException("No payee"))
+
+            assertEquals(PayeeDetailsUiState(payee = LoadState.Error), awaitItem())
+        }
     }
 }

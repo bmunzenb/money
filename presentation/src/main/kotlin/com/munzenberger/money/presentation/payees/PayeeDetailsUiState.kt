@@ -1,4 +1,12 @@
 package com.munzenberger.money.presentation.payees
 
-/** The state of a payee's details. It holds nothing yet, until the screen shows the payee. */
-data object PayeeDetailsUiState
+import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.presentation.state.LoadState
+
+/**
+ * The state of a payee's details. [payee] is the route's payee, or an error if it can't be read or there's no payee
+ * with the route's id, such as after it's removed.
+ */
+data class PayeeDetailsUiState(
+    val payee: LoadState<Payee> = LoadState.Loading,
+)
