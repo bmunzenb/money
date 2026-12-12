@@ -19,6 +19,7 @@ import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import javafx.scene.input.KeyCode
 import javafx.scene.input.MouseButton
 import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
@@ -32,8 +33,8 @@ import java.time.LocalDate
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
  *
- * Double-clicking an entry's row, or choosing to open its transaction from the row's context menu, calls [onEntryClick]
- * with the entry.
+ * Double-clicking an entry's row, pressing Enter while it's selected, or choosing to open its transaction from the
+ * row's context menu, calls [onEntryClick] with the entry.
  */
 class PayeeRegisterTable(
     preferences: UserPreferences,
@@ -73,6 +74,15 @@ class PayeeRegisterTable(
         columns.setAll(dateColumn, accountColumn, amountColumn)
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
         setRowFactory { PayeeRegisterTableRow() }
+        // Opens the selected entry's transaction on Enter, as a double click does.
+        setOnKeyPressed { event ->
+            if (event.code == KeyCode.ENTER) {
+                selectionModel.selectedItem?.let {
+                    onEntryClick(it)
+                    event.consume()
+                }
+            }
+        }
     }
 
     /** Shows [entries], replacing the ones shown. */
