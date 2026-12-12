@@ -77,9 +77,9 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private val parentCategoriesError = errorLabel()
 
-    private val commentsArea = TextArea().apply {
+    private val notesArea = TextArea().apply {
         isWrapText = true
-        prefRowCount = COMMENTS_ROW_COUNT
+        prefRowCount = NOTES_ROW_COUNT
         textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
     }
 
@@ -97,7 +97,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
             parentComboBox,
             parentComboBox.withProgress(parentCategoriesProgress).withError(parentCategoriesError),
         )
-        addField(strings.getString("comments_label"), commentsArea)
+        addField(strings.getString("notes_label"), notesArea)
     }
 
     private val saveError = errorLabel(strings.getString("save_category_error_message"))
@@ -153,7 +153,7 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
         nameError.setShown(state.isNameError)
         renderType(state)
         renderParent(state)
-        commentsArea.setTextIfChanged(state.memo)
+        notesArea.setTextIfChanged(state.memo)
     }
 
     private fun renderType(state: CategorySettingsUiState) {
@@ -198,6 +198,6 @@ class CategorySettingsScreen(scope: ScreenScope, route: Route.CategoryFormRoute)
 
     private companion object {
         const val PREF_WIDTH = 500.0
-        const val COMMENTS_ROW_COUNT = 4
+        const val NOTES_ROW_COUNT = 4
     }
 }
