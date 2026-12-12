@@ -2,9 +2,14 @@ package com.munzenberger.money.presentation.payees
 
 import app.cash.turbine.test
 import com.munzenberger.money.core.payee.GetPayeeUseCase
+import com.munzenberger.money.core.register.GetPayeeRegisterUseCase
 import com.munzenberger.money.data.api.EntityNotFoundException
+import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
+import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.payee.Payee
+import com.munzenberger.money.data.api.register.PayeeRegisterEntry
+import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
@@ -22,6 +27,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -49,13 +55,27 @@ class PayeeRegisterViewModelTest {
     private val getPayee = mockk<GetPayeeUseCase> {
         every { this@mockk(any(), any()) } returns emptyFlow()
     }
+
+    // Emits nothing unless a test stubs it, so the register stays loading.
+    private val getPayeeRegister = mockk<GetPayeeRegisterUseCase> {
+        every { this@mockk(any(), any()) } returns emptyFlow()
+    }
     private val navigator = Navigator()
 
     private val payee = Payee(name = "Grocery Store")
 
+    private val groceries = registerEntry(Money(-25))
+    private val refund = registerEntry(Money(5))
+
     private suspend fun viewModel(connect: Boolean = true): PayeeRegisterViewModel {
         if (connect) fixture.connect(repository)
-        return PayeeRegisterViewModel(Route.PayeeRegister(payee.id), fixture.controller, getPayee, navigator)
+        return PayeeRegisterViewModel(
+            Route.PayeeRegister(payee.id),
+            fixture.controller,
+            getPayee,
+            getPayeeRegister,
+            navigator,
+        )
     }
 
     @Test
@@ -67,6 +87,72 @@ class PayeeRegisterViewModelTest {
         }
 
         verify(exactly = 0) { getPayee(any(), any()) }
+        verify(exactly = 0) { getPayeeRegister(any(), any()) }
+    }
+
+    @Test
+    fun `state loads the route's payee's register`() = runTest {
+        every { getPayeeRegister(repository, payee.id) } returns flowOf(Result.success(listOf(groceries, refund)))
+
+        viewModel().state.test {
+            assertEquals(PayeeRegisterUiState(), awaitItem())
+            assertEquals(PayeeRegisterUiState(register = LoadState.Loaded(listOf(groceries, refund))), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state follows changes to the payee's register`() = runTest {
+        val results = MutableStateFlow(Result.success(listOf(groceries)))
+        every { getPayeeRegister(repository, payee.id) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            expectMostRecentItem()
+
+            results.value = Result.success(listOf(groceries, refund))
+
+            assertEquals(PayeeRegisterUiState(register = LoadState.Loaded(listOf(groceries, refund))), awaitItem())
+        }
+    }
+
+    @Test
+    fun `state's register is an error when it can't be read`() = runTest {
+        every { getPayeeRegister(repository, payee.id) } returns
+            flowOf(Result.failure(IllegalStateException("Read failed")))
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(PayeeRegisterUiState(register = LoadState.Error), expectMostRecentItem())
+        }
+    }
+
+    @Test
+    fun `state's total follows changes to the register`() = runTest {
+        val results = MutableStateFlow(Result.success(listOf(groceries)))
+        every { getPayeeRegister(repository, payee.id) } returns results
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(LoadState.Loaded(Money(-25)), expectMostRecentItem().total)
+
+            results.value = Result.success(listOf(groceries, refund))
+
+            assertEquals(LoadState.Loaded(Money(-20)), awaitItem().total)
+        }
+    }
+
+    @Test
+    fun `state loads both the payee and its register`() = runTest {
+        every { getPayee(repository, payee.id) } returns flowOf(Result.success(payee))
+        every { getPayeeRegister(repository, payee.id) } returns flowOf(Result.success(listOf(groceries)))
+
+        viewModel().state.test {
+            runCurrent()
+            assertEquals(
+                PayeeRegisterUiState(payee = LoadState.Loaded(payee), register = LoadState.Loaded(listOf(groceries))),
+                expectMostRecentItem(),
+            )
+        }
     }
 
     @Test
@@ -166,4 +252,26 @@ class PayeeRegisterViewModelTest {
 
         assertEquals(listOf(Route.PayeeRegister(payee.id)), navigator.backStack.value)
     }
+
+    @Test
+    fun `onTransactionClick pushes the transaction details route for the transaction`() = runTest {
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
+
+        viewModel().onTransactionClick(groceries.transactionId)
+
+        assertEquals(
+            listOf(Route.PayeeRegister(payee.id), Route.TransactionDetails(groceries.transactionId)),
+            navigator.backStack.value,
+        )
+    }
+
+    private fun registerEntry(amount: Money) = PayeeRegisterEntry(
+        transactionId = TransactionId(),
+        accountId = AccountId(),
+        accountName = "Checking",
+        date = LocalDate(2026, 5, 1),
+        payeeId = payee.id,
+        payeeName = payee.name,
+        amount = amount,
+    )
 }
