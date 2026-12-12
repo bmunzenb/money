@@ -17,7 +17,7 @@ dependencies {
 sqldelight {
     databases {
         create("MoneyDatabase") {
-            packageName.set("com.munzenberger.money.data.sql")
+            packageName.set("com.munzenberger.money.data.sqlite")
         }
     }
 }

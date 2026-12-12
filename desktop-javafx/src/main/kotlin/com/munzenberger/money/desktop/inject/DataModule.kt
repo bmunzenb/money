@@ -1,8 +1,8 @@
 package com.munzenberger.money.desktop.inject
 
-import com.munzenberger.money.data.sql.ExistingFileSqlMoneyRepositoryConnector
-import com.munzenberger.money.data.sql.InMemorySqlMoneyRepositoryConnector
-import com.munzenberger.money.data.sql.NewFileSqlMoneyRepositoryConnector
+import com.munzenberger.money.data.sqlite.ExistingFileSqlMoneyRepositoryConnector
+import com.munzenberger.money.data.sqlite.InMemorySqlMoneyRepositoryConnector
+import com.munzenberger.money.data.sqlite.NewFileSqlMoneyRepositoryConnector
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.database.MoneyRepositoryConnectorFactory
 import org.koin.dsl.module
