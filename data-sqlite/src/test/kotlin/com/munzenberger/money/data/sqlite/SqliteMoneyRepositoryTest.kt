@@ -29,7 +29,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlMoneyRepositoryTest {
+class SqliteMoneyRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -37,10 +37,10 @@ class SqlMoneyRepositoryTest {
         value = AccountTypeConstant.Checking,
     )
 
-    private fun createRepository(context: CoroutineDispatcher): SqlMoneyRepository {
+    private fun createRepository(context: CoroutineDispatcher): SqliteMoneyRepository {
         val driver = createTestJdbcDriver()
         MoneyDatabase.Schema.create(driver)
-        return SqlMoneyRepository(name = "test", url = "test", driver = driver, context = context)
+        return SqliteMoneyRepository(name = "test", url = "test", driver = driver, context = context)
     }
 
     @Test

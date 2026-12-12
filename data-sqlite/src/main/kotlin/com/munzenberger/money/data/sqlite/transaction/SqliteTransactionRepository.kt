@@ -17,7 +17,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-internal class SqlTransactionRepository(
+internal class SqliteTransactionRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
     private val clock: Clock = Clock.System,

@@ -36,7 +36,7 @@ import kotlin.uuid.Uuid
  * Also builds a category's register from the category entries in it and in its descendant categories, and a payee's
  * register from the transactions with it.
  */
-internal class SqlRegisterRepository(
+internal class SqliteRegisterRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : RegisterRepository {

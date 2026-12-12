@@ -23,13 +23,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlCategoryRepositoryTest {
+class SqliteCategoryRepositoryTest {
 
     private val income = CategoryType(id = CategoryTypeId(1), value = CategoryTypeConstant.Income)
     private val expense = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense)
 
-    private fun createRepository(context: CoroutineDispatcher): SqlCategoryRepository {
-        return SqlCategoryRepository(createTestDatabase(), context)
+    private fun createRepository(context: CoroutineDispatcher): SqliteCategoryRepository {
+        return SqliteCategoryRepository(createTestDatabase(), context)
     }
 
     @Test

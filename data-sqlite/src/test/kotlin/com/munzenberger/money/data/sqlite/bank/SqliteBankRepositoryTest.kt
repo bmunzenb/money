@@ -17,10 +17,10 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlBankRepositoryTest {
+class SqliteBankRepositoryTest {
 
-    private fun createRepository(context: CoroutineDispatcher): SqlBankRepository {
-        return SqlBankRepository(createTestDatabase(), context)
+    private fun createRepository(context: CoroutineDispatcher): SqliteBankRepository {
+        return SqliteBankRepository(createTestDatabase(), context)
     }
 
     @Test

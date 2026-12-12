@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.coroutines.CoroutineContext
 
-internal class SqlStatementRepository(
+internal class SqliteStatementRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : StatementRepository, StatementWriter {

@@ -16,9 +16,9 @@ import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionStatus
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
-import com.munzenberger.money.data.sqlite.account.SqlAccountRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
-import com.munzenberger.money.data.sqlite.transaction.SqlTransactionRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransactionRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -36,10 +36,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlPayeeRepositoryTest {
+class SqlitePayeeRepositoryTest {
 
-    private fun createRepository(context: CoroutineDispatcher): SqlPayeeRepository {
-        return SqlPayeeRepository(createTestDatabase(), context)
+    private fun createRepository(context: CoroutineDispatcher): SqlitePayeeRepository {
+        return SqlitePayeeRepository(createTestDatabase(), context)
     }
 
     @Test
@@ -182,8 +182,8 @@ class SqlPayeeRepositoryTest {
 
     private class LastTransactionFixture(dispatcher: CoroutineDispatcher) {
         private val database = createTestDatabase()
-        val repository = SqlPayeeRepository(database, dispatcher)
-        val transactions = SqlTransactionRepository(database, dispatcher)
+        val repository = SqlitePayeeRepository(database, dispatcher)
+        val transactions = SqliteTransactionRepository(database, dispatcher)
         val account = Account(
             name = "Checking",
             accountType = AccountType(
@@ -191,7 +191,7 @@ class SqlPayeeRepositoryTest {
                 accountClass = AccountClass(id = AccountClassId(1), value = AccountClassConstant.Asset),
                 value = AccountTypeConstant.Checking,
             ),
-        ).also { SqlAccountRepository(database, dispatcher).add(it) }
+        ).also { SqliteAccountRepository(database, dispatcher).add(it) }
 
         fun addPayee(name: String): Payee = Payee(name = name).also { repository.add(it) }
 

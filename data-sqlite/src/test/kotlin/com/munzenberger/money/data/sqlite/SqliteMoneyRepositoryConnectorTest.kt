@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-class SqlMoneyRepositoryConnectorTest {
+class SqliteMoneyRepositoryConnectorTest {
 
     private val tempFiles = mutableListOf<File>()
 
@@ -26,14 +26,14 @@ class SqlMoneyRepositoryConnectorTest {
 
     @Test
     fun `new file connector returns Ready for file-based database`() = runTest {
-        val connector = NewFileSqlMoneyRepositoryConnector(createTempFile())
+        val connector = NewFileSqliteMoneyRepositoryConnector(createTempFile())
         val result = connector.connect()
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
     }
 
     @Test
     fun `new file connector returns Failed for inaccessible database path`() = runTest {
-        val connector = NewFileSqlMoneyRepositoryConnector(File("/nonexistent-directory/money-test.db"))
+        val connector = NewFileSqliteMoneyRepositoryConnector(File("/nonexistent-directory/money-test.db"))
         val result = connector.connect()
         assertIs<MoneyRepositoryConnectionResult.Failure>(result)
     }
@@ -44,7 +44,7 @@ class SqlMoneyRepositoryConnectorTest {
         // A table the schema creates last fails its CREATE TABLE after the others have run.
         execute(file, "CREATE TABLE TransactionStatus (id INTEGER)")
 
-        val result = NewFileSqlMoneyRepositoryConnector(file).connect()
+        val result = NewFileSqliteMoneyRepositoryConnector(file).connect()
 
         assertIs<MoneyRepositoryConnectionResult.Failure>(result)
         assertEquals(listOf("TransactionStatus"), tableNames(file))
@@ -53,11 +53,11 @@ class SqlMoneyRepositoryConnectorTest {
     @Test
     fun `existing file connector returns Ready for file-based database`() = runTest {
         val file = createTempFile()
-        val created = NewFileSqlMoneyRepositoryConnector(file).connect()
+        val created = NewFileSqliteMoneyRepositoryConnector(file).connect()
         check(created is MoneyRepositoryConnectionResult.Success)
         created.moneyRepository.close()
 
-        val result = ExistingFileSqlMoneyRepositoryConnector(file).connect()
+        val result = ExistingFileSqliteMoneyRepositoryConnector(file).connect()
 
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
     }
@@ -66,7 +66,7 @@ class SqlMoneyRepositoryConnectorTest {
     fun `new file connector names the repository after the file without its extension`() = runTest {
         val file = createTempFile()
 
-        val result = NewFileSqlMoneyRepositoryConnector(file).connect()
+        val result = NewFileSqliteMoneyRepositoryConnector(file).connect()
 
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
         result.moneyRepository.use { assertEquals(file.nameWithoutExtension, it.name) }
@@ -75,11 +75,11 @@ class SqlMoneyRepositoryConnectorTest {
     @Test
     fun `existing file connector names the repository after the file without its extension`() = runTest {
         val file = createTempFile()
-        val created = NewFileSqlMoneyRepositoryConnector(file).connect()
+        val created = NewFileSqliteMoneyRepositoryConnector(file).connect()
         check(created is MoneyRepositoryConnectionResult.Success)
         created.moneyRepository.close()
 
-        val result = ExistingFileSqlMoneyRepositoryConnector(file).connect()
+        val result = ExistingFileSqliteMoneyRepositoryConnector(file).connect()
 
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
         result.moneyRepository.use { assertEquals(file.nameWithoutExtension, it.name) }
@@ -87,14 +87,14 @@ class SqlMoneyRepositoryConnectorTest {
 
     @Test
     fun `in-memory connector returns Ready`() = runTest {
-        val connector = InMemorySqlMoneyRepositoryConnector(name = "Demo")
+        val connector = InMemorySqliteMoneyRepositoryConnector(name = "Demo")
         val result = connector.connect()
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
     }
 
     @Test
     fun `in-memory connector names the repository with its name`() = runTest {
-        val result = InMemorySqlMoneyRepositoryConnector(name = "Demo").connect()
+        val result = InMemorySqliteMoneyRepositoryConnector(name = "Demo").connect()
 
         assertIs<MoneyRepositoryConnectionResult.Success>(result)
         result.moneyRepository.use { assertEquals("Demo", it.name) }

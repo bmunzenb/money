@@ -23,12 +23,12 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.data.sqlite.MoneyDatabase
-import com.munzenberger.money.data.sqlite.bank.SqlBankRepository
-import com.munzenberger.money.data.sqlite.category.SqlCategoryRepository
+import com.munzenberger.money.data.sqlite.bank.SqliteBankRepository
+import com.munzenberger.money.data.sqlite.category.SqliteCategoryRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
-import com.munzenberger.money.data.sqlite.transaction.SqlCategoryEntryRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlTransactionRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlTransferEntryRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteCategoryEntryRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransactionRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransferEntryRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,7 +46,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlAccountRepositoryTest {
+class SqliteAccountRepositoryTest {
 
     private val asset = AccountClass(id = AccountClassId(1), value = AccountClassConstant.Asset)
     private val liability = AccountClass(id = AccountClassId(2), value = AccountClassConstant.Liability)
@@ -62,15 +62,15 @@ class SqlAccountRepositoryTest {
         value = AccountTypeConstant.Credit,
     )
 
-    private fun createRepository(context: CoroutineDispatcher): SqlAccountRepository =
-        SqlAccountRepository(createTestDatabase(), context)
+    private fun createRepository(context: CoroutineDispatcher): SqliteAccountRepository =
+        SqliteAccountRepository(createTestDatabase(), context)
 
     private class BalanceFixture(database: MoneyDatabase, dispatcher: CoroutineDispatcher) {
-        val repository = SqlAccountRepository(database, dispatcher)
-        val categories = SqlCategoryRepository(database, dispatcher)
-        val transactions = SqlTransactionRepository(database, dispatcher)
-        val categoryEntries = SqlCategoryEntryRepository(database, dispatcher)
-        val transferEntries = SqlTransferEntryRepository(database, dispatcher)
+        val repository = SqliteAccountRepository(database, dispatcher)
+        val categories = SqliteCategoryRepository(database, dispatcher)
+        val transactions = SqliteTransactionRepository(database, dispatcher)
+        val categoryEntries = SqliteCategoryEntryRepository(database, dispatcher)
+        val transferEntries = SqliteTransferEntryRepository(database, dispatcher)
         val category = Category(
             name = "Groceries",
             type = CategoryType(id = CategoryTypeId(2), value = CategoryTypeConstant.Expense),
@@ -233,8 +233,8 @@ class SqlAccountRepositoryTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val database = createTestDatabase()
         val bank = Bank(name = "First Bank")
-        SqlBankRepository(database, dispatcher).add(bank)
-        val repository = SqlAccountRepository(database, dispatcher)
+        SqliteBankRepository(database, dispatcher).add(bank)
+        val repository = SqliteAccountRepository(database, dispatcher)
         val account = Account(name = "Checking", accountType = checking, bankId = bank.id)
         repository.add(account)
         assertEquals(listOf(account), repository.accounts.first())
@@ -310,8 +310,8 @@ class SqlAccountRepositoryTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val database = createTestDatabase()
         val bank = Bank(name = "First Bank")
-        SqlBankRepository(database, dispatcher).add(bank)
-        val repository = SqlAccountRepository(database, dispatcher)
+        SqliteBankRepository(database, dispatcher).add(bank)
+        val repository = SqliteAccountRepository(database, dispatcher)
         val original = Account(name = "Checking", accountType = checking)
         repository.add(original)
         val updated = original.copy(bankId = bank.id)

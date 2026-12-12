@@ -23,37 +23,37 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusRepository
 import com.munzenberger.money.data.api.transaction.TransactionWriter
 import com.munzenberger.money.data.api.transaction.TransferEntryRepository
 import com.munzenberger.money.data.api.transaction.TransferEntryWriter
-import com.munzenberger.money.data.sqlite.account.SqlAccountTypeRepository
-import com.munzenberger.money.data.sqlite.category.SqlCategoryTypeRepository
-import com.munzenberger.money.data.sqlite.register.SqlRegisterRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlTransactionStatusRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountTypeRepository
+import com.munzenberger.money.data.sqlite.category.SqliteCategoryTypeRepository
+import com.munzenberger.money.data.sqlite.register.SqliteRegisterRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransactionStatusRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.logging.Logger
 import kotlin.coroutines.CoroutineContext
 
-private val logger = Logger.getLogger(SqlMoneyRepository::class.java.name)
+private val logger = Logger.getLogger(SqliteMoneyRepository::class.java.name)
 
-internal class SqlMoneyRepository private constructor(
+internal class SqliteMoneyRepository private constructor(
     override val name: String,
     private val url: String,
     private val driver: SqlDriver,
     private val database: MoneyDatabase,
     private val context: CoroutineContext,
-    tables: SqlTableRepositories,
+    tables: SqliteTableRepositories,
 ) : MoneyRepository,
     AccountRepository by tables.accounts,
-    AccountTypeRepository by SqlAccountTypeRepository(database, context),
+    AccountTypeRepository by SqliteAccountTypeRepository(database, context),
     StatementRepository by tables.statements,
     BankRepository by tables.banks,
     CategoryRepository by tables.categories,
-    CategoryTypeRepository by SqlCategoryTypeRepository(database, context),
+    CategoryTypeRepository by SqliteCategoryTypeRepository(database, context),
     PayeeRepository by tables.payees,
     CategoryEntryRepository by tables.categoryEntries,
     TransactionRepository by tables.transactions,
-    TransactionStatusRepository by SqlTransactionStatusRepository(database, context),
+    TransactionStatusRepository by SqliteTransactionStatusRepository(database, context),
     TransferEntryRepository by tables.transferEntries,
-    RegisterRepository by SqlRegisterRepository(database, context)
+    RegisterRepository by SqliteRegisterRepository(database, context)
 {
     constructor(
         name: String,
@@ -61,7 +61,7 @@ internal class SqlMoneyRepository private constructor(
         driver: SqlDriver,
         database: MoneyDatabase = createMoneyDatabase(driver),
         context: CoroutineContext = Dispatchers.IO,
-    ) : this(name, url, driver, database, context, SqlTableRepositories(database, context))
+    ) : this(name, url, driver, database, context, SqliteTableRepositories(database, context))
 
     private val writer: MoneyWriter = object : MoneyWriter,
         AccountWriter by tables.accounts,

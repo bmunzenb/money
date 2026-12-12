@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
-internal class SqlAccountRepository(
+internal class SqliteAccountRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : AccountRepository, AccountWriter {

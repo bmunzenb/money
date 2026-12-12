@@ -12,7 +12,7 @@ feature subpackages: `com.munzenberger.money.presentation.<feature>` in `present
 `com.munzenberger.money.desktop.<feature>` in `desktop-javafx`. Keep UI-toolkit types out of `presentation`: it
 depends only on the plain `lifecycle-viewmodel` and `koin-core-viewmodel`, and UI modules declare their own
 toolkit dependencies. `presentation` also doesn't depend on a data implementation (only on `data-api`, through
-`core`): the app module depends on `data-sql` and binds a `MoneyRepositoryConnectorFactory` built from its connectors in Koin
+`core`): the app module depends on `data-sqlite` and binds a `MoneyRepositoryConnectorFactory` built from its connectors in Koin
 (`dataModule` in `desktop-javafx`'s `inject/DataModule.kt`), which `MoneyRepositoryController` uses to open databases. Likewise, an interface the presentation layer needs but a UI
 module implements, such as `TransactionCategoryFormatter` (which formats with the UI's strings), is defined in
 `presentation` and bound in the UI module's `desktopModule` (`inject/DesktopModule.kt`). UI state carries plain values (e.g. an enum such as `DatabaseError`) that the UI module maps
@@ -128,7 +128,7 @@ App-wide reactive navigation lives in `AppViewModel` (`presentation/.../presenta
 `init` it collects `MoneyRepositoryController.connectionState` and does `navigator.navigate { clear(); add(...) }`
 to `AccountList` while a repository is `Connected`, or to `Welcome` otherwise (including while `Connecting`). It
 also exposes `state: StateFlow<AppUiState>` (`isRepositoryConnected`, and `repositoryName`, the open repository's
-`MoneyRepository.name`). That name is for display: the SQL connectors name a file's database after the file without
+`MoneyRepository.name`). That name is for display: the SQLite connectors name a file's database after the file without
 its extension, and the in-memory (demo) database takes its name from the app module, which passes a string resource. Put new app-lifetime reactive navigation in
 `AppViewModel`.
 
@@ -228,8 +228,8 @@ repository.transaction {
 
 Even a single write goes through `transaction { add(account) }`. The block can't suspend, so it can't leave
 the thread holding the transaction or do slow work while holding the write lock. Add a new entity's writes
-to an `XWriter` and to `MoneyWriter`, not to its repository. In `data-sql`, each `SqlXRepository`
-implements both interfaces, and `SqlMoneyRepository` wires the same instances into its reads and its
+to an `XWriter` and to `MoneyWriter`, not to its repository. In `data-sqlite`, each `SqliteXRepository`
+implements both interfaces, and `SqliteMoneyRepository` wires the same instances into its reads and its
 writer.
 
 ## Use cases

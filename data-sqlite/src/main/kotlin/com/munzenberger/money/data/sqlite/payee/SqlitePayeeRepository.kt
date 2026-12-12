@@ -16,7 +16,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
-internal class SqlPayeeRepository(
+internal class SqlitePayeeRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : PayeeRepository, PayeeWriter {

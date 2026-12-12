@@ -20,10 +20,10 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusId
 import com.munzenberger.money.data.api.transaction.remove
 import com.munzenberger.money.data.sqlite.MoneyDatabase
 import com.munzenberger.money.data.sqlite.createMoneyDatabase
-import com.munzenberger.money.data.sqlite.account.SqlAccountRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
 import com.munzenberger.money.data.sqlite.createTestJdbcDriver
-import com.munzenberger.money.data.sqlite.payee.SqlPayeeRepository
+import com.munzenberger.money.data.sqlite.payee.SqlitePayeeRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -40,7 +40,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlTransactionRepositoryTest {
+class SqliteTransactionRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -60,12 +60,12 @@ class SqlTransactionRepositoryTest {
 
     private fun createAccount(database: MoneyDatabase, dispatcher: CoroutineDispatcher): AccountId {
         val account = Account(name = "Checking", accountType = checking)
-        SqlAccountRepository(database, dispatcher).add(account)
+        SqliteAccountRepository(database, dispatcher).add(account)
         return account.id
     }
 
-    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqlTransactionRepository =
-        SqlTransactionRepository(database, context)
+    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqliteTransactionRepository =
+        SqliteTransactionRepository(database, context)
 
     private class FixedClock(var now: Instant) : Clock {
         override fun now(): Instant = now
@@ -105,7 +105,7 @@ class SqlTransactionRepositoryTest {
         val database = createTestDatabase()
         val accountId = createAccount(database, dispatcher)
         val payee = Payee(name = "Grocery Store")
-        SqlPayeeRepository(database, dispatcher).add(payee)
+        SqlitePayeeRepository(database, dispatcher).add(payee)
         val repository = createRepository(database, dispatcher)
         val transaction = Transaction(
             accountId = accountId,
@@ -189,7 +189,7 @@ class SqlTransactionRepositoryTest {
         val database = createTestDatabase()
         val accountId = createAccount(database, dispatcher)
         val payee = Payee(name = "Grocery Store")
-        SqlPayeeRepository(database, dispatcher).add(payee)
+        SqlitePayeeRepository(database, dispatcher).add(payee)
         val repository = createRepository(database, dispatcher)
         val transaction = Transaction(
             accountId = accountId,
@@ -259,7 +259,7 @@ class SqlTransactionRepositoryTest {
         val database = createTestDatabase()
         val accountId = createAccount(database, dispatcher)
         val payee = Payee(name = "Grocery Store")
-        SqlPayeeRepository(database, dispatcher).add(payee)
+        SqlitePayeeRepository(database, dispatcher).add(payee)
         val repository = createRepository(database, dispatcher)
         val original = Transaction(accountId = accountId, date = LocalDate(2024, 1, 15), status = unreconciled)
         repository.add(original)
@@ -371,7 +371,7 @@ class SqlTransactionRepositoryTest {
         val database = createMoneyDatabase(driver)
         val accountId = createAccount(database, dispatcher)
         val clock = FixedClock(Instant.fromEpochMilliseconds(1_700_000_000_123))
-        val repository = SqlTransactionRepository(database, dispatcher, clock)
+        val repository = SqliteTransactionRepository(database, dispatcher, clock)
         val transaction = Transaction(accountId = accountId, date = LocalDate(2024, 1, 15), status = unreconciled)
         repository.add(transaction)
         assertEquals(1_700_000_000_123, driver.selectCreated(transaction.id))
@@ -385,7 +385,7 @@ class SqlTransactionRepositoryTest {
         val database = createMoneyDatabase(driver)
         val accountId = createAccount(database, dispatcher)
         val clock = FixedClock(Instant.fromEpochMilliseconds(1_700_000_000_123))
-        val repository = SqlTransactionRepository(database, dispatcher, clock)
+        val repository = SqliteTransactionRepository(database, dispatcher, clock)
         val transaction = Transaction(accountId = accountId, date = LocalDate(2024, 1, 15), status = unreconciled)
         repository.add(transaction)
         clock.now = Instant.fromEpochMilliseconds(1_800_000_000_000)

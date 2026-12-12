@@ -19,7 +19,7 @@ import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import com.munzenberger.money.data.api.transaction.remove
 import com.munzenberger.money.data.sqlite.MoneyDatabase
-import com.munzenberger.money.data.sqlite.account.SqlAccountRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +37,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlTransferEntryRepositoryTest {
+class SqliteTransferEntryRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -53,7 +53,7 @@ class SqlTransferEntryRepositoryTest {
 
     private fun createAccount(database: MoneyDatabase, dispatcher: CoroutineDispatcher): AccountId {
         val account = Account(name = "Checking", accountType = checking)
-        SqlAccountRepository(database, dispatcher).add(account)
+        SqliteAccountRepository(database, dispatcher).add(account)
         return account.id
     }
 
@@ -63,12 +63,12 @@ class SqlTransferEntryRepositoryTest {
         accountId: AccountId,
     ): TransactionId {
         val transaction = Transaction(accountId = accountId, date = LocalDate(2024, 1, 15), status = unreconciled)
-        SqlTransactionRepository(database, dispatcher).add(transaction)
+        SqliteTransactionRepository(database, dispatcher).add(transaction)
         return transaction.id
     }
 
-    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqlTransferEntryRepository =
-        SqlTransferEntryRepository(database, context)
+    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqliteTransferEntryRepository =
+        SqliteTransferEntryRepository(database, context)
 
     @Test
     fun `transferEntriesByTransactionId emits empty list when no transfer entries exist`() = runTest {

@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
-internal class SqlTransferEntryRepository(
+internal class SqliteTransferEntryRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : TransferEntryRepository, TransferEntryWriter {

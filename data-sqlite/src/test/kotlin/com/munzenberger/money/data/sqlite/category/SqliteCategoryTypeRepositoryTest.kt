@@ -11,10 +11,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlCategoryTypeRepositoryTest {
+class SqliteCategoryTypeRepositoryTest {
 
-    private fun createRepository(context: CoroutineDispatcher): SqlCategoryTypeRepository {
-        return SqlCategoryTypeRepository(createTestDatabase(), context)
+    private fun createRepository(context: CoroutineDispatcher): SqliteCategoryTypeRepository {
+        return SqliteCategoryTypeRepository(createTestDatabase(), context)
     }
 
     @Test

@@ -24,8 +24,8 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
 import com.munzenberger.money.data.api.transaction.remove
 import com.munzenberger.money.data.sqlite.MoneyDatabase
-import com.munzenberger.money.data.sqlite.account.SqlAccountRepository
-import com.munzenberger.money.data.sqlite.category.SqlCategoryRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountRepository
+import com.munzenberger.money.data.sqlite.category.SqliteCategoryRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +40,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlCategoryEntryRepositoryTest {
+class SqliteCategoryEntryRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -57,7 +57,7 @@ class SqlCategoryEntryRepositoryTest {
 
     private fun createAccount(database: MoneyDatabase, dispatcher: CoroutineDispatcher): AccountId {
         val account = Account(name = "Checking", accountType = checking)
-        SqlAccountRepository(database, dispatcher).add(account)
+        SqliteAccountRepository(database, dispatcher).add(account)
         return account.id
     }
 
@@ -67,7 +67,7 @@ class SqlCategoryEntryRepositoryTest {
         accountId: AccountId,
     ): TransactionId {
         val transaction = Transaction(accountId = accountId, date = LocalDate(2024, 1, 15), status = unreconciled)
-        SqlTransactionRepository(database, dispatcher).add(transaction)
+        SqliteTransactionRepository(database, dispatcher).add(transaction)
         return transaction.id
     }
 
@@ -77,12 +77,12 @@ class SqlCategoryEntryRepositoryTest {
         name: String = "Groceries",
     ): CategoryId {
         val category = Category(name = name, type = expense)
-        SqlCategoryRepository(database, dispatcher).add(category)
+        SqliteCategoryRepository(database, dispatcher).add(category)
         return category.id
     }
 
-    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqlCategoryEntryRepository =
-        SqlCategoryEntryRepository(database, context)
+    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqliteCategoryEntryRepository =
+        SqliteCategoryEntryRepository(database, context)
 
     @Test
     fun `categoryEntriesByTransactionId emits empty list when no category entries exist`() = runTest {

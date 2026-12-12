@@ -28,7 +28,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlStatementRepositoryTest {
+class SqliteStatementRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -38,12 +38,12 @@ class SqlStatementRepositoryTest {
 
     private fun createAccount(database: MoneyDatabase, dispatcher: CoroutineDispatcher): AccountId {
         val account = Account(name = "Checking", accountType = checking)
-        SqlAccountRepository(database, dispatcher).add(account)
+        SqliteAccountRepository(database, dispatcher).add(account)
         return account.id
     }
 
-    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqlStatementRepository =
-        SqlStatementRepository(database, context)
+    private fun createRepository(database: MoneyDatabase, context: CoroutineDispatcher): SqliteStatementRepository =
+        SqliteStatementRepository(database, context)
 
     @Test
     fun `statementsByAccountId emits empty list when no statements exist`() = runTest {

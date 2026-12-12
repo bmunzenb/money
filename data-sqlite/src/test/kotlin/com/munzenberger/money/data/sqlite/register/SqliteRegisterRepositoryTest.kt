@@ -27,13 +27,13 @@ import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.data.api.transaction.TransactionStatusId
 import com.munzenberger.money.data.api.transaction.TransferEntry
 import com.munzenberger.money.data.sqlite.MoneyDatabase
-import com.munzenberger.money.data.sqlite.account.SqlAccountRepository
-import com.munzenberger.money.data.sqlite.category.SqlCategoryRepository
+import com.munzenberger.money.data.sqlite.account.SqliteAccountRepository
+import com.munzenberger.money.data.sqlite.category.SqliteCategoryRepository
 import com.munzenberger.money.data.sqlite.createTestDatabase
-import com.munzenberger.money.data.sqlite.payee.SqlPayeeRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlCategoryEntryRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlTransactionRepository
-import com.munzenberger.money.data.sqlite.transaction.SqlTransferEntryRepository
+import com.munzenberger.money.data.sqlite.payee.SqlitePayeeRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteCategoryEntryRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransactionRepository
+import com.munzenberger.money.data.sqlite.transaction.SqliteTransferEntryRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -51,7 +51,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SqlRegisterRepositoryTest {
+class SqliteRegisterRepositoryTest {
 
     private val checking = AccountType(
         id = AccountTypeId(2),
@@ -88,13 +88,13 @@ class SqlRegisterRepositoryTest {
         val dispatcher: CoroutineDispatcher,
         clock: Clock = SteppingClock(),
     ) {
-        val accounts = SqlAccountRepository(database, dispatcher)
-        val payees = SqlPayeeRepository(database, dispatcher)
-        val categories = SqlCategoryRepository(database, dispatcher)
-        val transactions = SqlTransactionRepository(database, dispatcher, clock)
-        val categoryEntries = SqlCategoryEntryRepository(database, dispatcher)
-        val transferEntries = SqlTransferEntryRepository(database, dispatcher)
-        val repository = SqlRegisterRepository(database, dispatcher)
+        val accounts = SqliteAccountRepository(database, dispatcher)
+        val payees = SqlitePayeeRepository(database, dispatcher)
+        val categories = SqliteCategoryRepository(database, dispatcher)
+        val transactions = SqliteTransactionRepository(database, dispatcher, clock)
+        val categoryEntries = SqliteCategoryEntryRepository(database, dispatcher)
+        val transferEntries = SqliteTransferEntryRepository(database, dispatcher)
+        val repository = SqliteRegisterRepository(database, dispatcher)
     }
 
     private fun TestScope.createFixture(clock: Clock = SteppingClock()): Fixture =

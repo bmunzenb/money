@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlin.coroutines.CoroutineContext
 import kotlin.uuid.Uuid
 
-internal class SqlCategoryEntryRepository(
+internal class SqliteCategoryEntryRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : CategoryEntryRepository, CategoryEntryWriter {
