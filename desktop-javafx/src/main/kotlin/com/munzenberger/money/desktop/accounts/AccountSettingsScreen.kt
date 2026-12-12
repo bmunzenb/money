@@ -84,9 +84,9 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
 
     private val initialBalanceError = errorLabel(strings.getString("initial_balance_error_message"))
 
-    private val commentsArea = TextArea().apply {
+    private val notesArea = TextArea().apply {
         isWrapText = true
-        prefRowCount = COMMENTS_ROW_COUNT
+        prefRowCount = NOTES_ROW_COUNT
         textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
     }
 
@@ -118,7 +118,7 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
         if (isExistingAccount) {
             add(closedCheckBox, 1, rowCount)
         }
-        addField(strings.getString("comments_label"), commentsArea)
+        addField(strings.getString("notes_label"), notesArea)
     }
 
     private val saveError = errorLabel(strings.getString("save_account_error_message"))
@@ -188,7 +188,7 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
         initialBalanceField.setError(state.isInitialBalanceError)
         initialBalanceError.setShown(state.isInitialBalanceError)
 
-        commentsArea.setTextIfChanged(state.memo)
+        notesArea.setTextIfChanged(state.memo)
 
         closedCheckBox.isSelected = state.isClosed
     }
@@ -230,6 +230,6 @@ class AccountSettingsScreen(scope: ScreenScope, route: Route.AccountFormRoute) :
     private companion object {
         const val PREF_WIDTH = 500.0
         const val INITIAL_BALANCE_FIELD_MAX_WIDTH = 150.0
-        const val COMMENTS_ROW_COUNT = 4
+        const val NOTES_ROW_COUNT = 4
     }
 }

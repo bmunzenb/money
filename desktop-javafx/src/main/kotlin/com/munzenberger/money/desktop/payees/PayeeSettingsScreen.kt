@@ -36,15 +36,15 @@ class PayeeSettingsScreen(scope: ScreenScope, route: Route.PayeeFormRoute) : VBo
 
     private val nameError = errorLabel(strings.getString("payee_name_error_message"))
 
-    private val commentsArea = TextArea().apply {
+    private val notesArea = TextArea().apply {
         isWrapText = true
-        prefRowCount = COMMENTS_ROW_COUNT
+        prefRowCount = NOTES_ROW_COUNT
         textProperty().addListener { _, _, memo -> viewModel.onMemoChange(memo) }
     }
 
     private val fields = FormGrid().apply {
         addField(strings.getString("payee_name_label"), nameField, nameField.withError(nameError))
-        addField(strings.getString("comments_label"), commentsArea)
+        addField(strings.getString("notes_label"), notesArea)
     }
 
     private val saveError = errorLabel(strings.getString("save_payee_error_message"))
@@ -98,11 +98,11 @@ class PayeeSettingsScreen(scope: ScreenScope, route: Route.PayeeFormRoute) : VBo
         nameField.setTextIfChanged(state.name)
         nameField.setError(state.isNameError)
         nameError.setShown(state.isNameError)
-        commentsArea.setTextIfChanged(state.memo)
+        notesArea.setTextIfChanged(state.memo)
     }
 
     private companion object {
         const val PREF_WIDTH = 500.0
-        const val COMMENTS_ROW_COUNT = 4
+        const val NOTES_ROW_COUNT = 4
     }
 }
