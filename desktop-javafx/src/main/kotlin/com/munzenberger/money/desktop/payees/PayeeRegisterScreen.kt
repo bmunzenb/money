@@ -29,7 +29,7 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * A payee's details, headed by the payee's name, with a button to see the payee's settings, a table of the payee's
- * register entries, and the total of the entries below it.
+ * register entries, and the total of the entries below it. Double-clicking an entry opens its transaction's details.
  */
 class PayeeRegisterScreen(
     scope: ScreenScope,
@@ -74,7 +74,10 @@ class PayeeRegisterScreen(
     private val emptyMessage = Label(strings.getString("register_empty_message"))
 
     // Takes the rest of the screen's height.
-    private val registerTable = PayeeRegisterTable(preferences).apply {
+    private val registerTable = PayeeRegisterTable(
+        preferences,
+        onEntryClick = { entry -> viewModel.onTransactionClick(entry.transactionId) },
+    ).apply {
         setVgrow(this, Priority.ALWAYS)
     }
 

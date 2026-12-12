@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.payee.GetPayeeUseCase
 import com.munzenberger.money.core.register.GetPayeeRegisterUseCase
+import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
@@ -54,5 +55,9 @@ class PayeeRegisterViewModel(
     fun onPayeeSettingsClick() {
         if (!state.value.canOpenPayeeSettings) return
         navigator.navigate { add(Route.PayeeSettings(route.payeeId)) }
+    }
+
+    fun onTransactionClick(transactionId: TransactionId) {
+        navigator.navigate { add(Route.TransactionDetails(transactionId)) }
     }
 }

@@ -13,10 +13,13 @@ import javafx.beans.property.ReadOnlyObjectWrapper
 import javafx.collections.FXCollections
 import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
+import javafx.scene.control.ContextMenu
+import javafx.scene.control.MenuItem
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
+import javafx.scene.input.MouseButton
 import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
 
@@ -28,8 +31,14 @@ import java.time.LocalDate
  * The columns stretch to fill the table's width. They start at the same width, so they share it equally. Resizing a
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
  * [preferences].
+ *
+ * Double-clicking an entry's row, or choosing to open its transaction from the row's context menu, calls [onEntryClick]
+ * with the entry.
  */
-class PayeeRegisterTable(preferences: UserPreferences) : TableView<PayeeRegisterEntry>() {
+class PayeeRegisterTable(
+    preferences: UserPreferences,
+    private val onEntryClick: (PayeeRegisterEntry) -> Unit,
+) : TableView<PayeeRegisterEntry>() {
 
     private val dateColumn = dateColumn<PayeeRegisterEntry>(id = "date", titleKey = "register_date_column_title") {
         it.date
@@ -71,24 +80,39 @@ class PayeeRegisterTable(preferences: UserPreferences) : TableView<PayeeRegister
         if (entries != registerEntries) registerEntries.setAll(entries)
     }
 
-    private companion object {
-        val COLUMN_LAYOUT_KEY = columnLayoutKey("payee.register.columns")
-    }
-}
-
-// Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is shown, so
-// a row shown before midnight stays as it is until it's shown again.
-private class PayeeRegisterTableRow : TableRow<PayeeRegisterEntry>() {
-    override fun updateItem(item: PayeeRegisterEntry?, empty: Boolean) {
-        super.updateItem(item, empty)
-        pseudoClassStateChanged(
-            FUTURE_PSEUDO_CLASS,
-            item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
+    // Marks the rows of entries dated after today so the stylesheet can dim them. Today is checked as each row is
+    // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
+    // menu and calls onEntryClick on a double click.
+    private inner class PayeeRegisterTableRow : TableRow<PayeeRegisterEntry>() {
+        // The row reuses its menu for whichever entry it shows.
+        private val entryContextMenu = ContextMenu(
+            MenuItem(strings.getString("register_transaction_entry_menu_item_title")).apply {
+                styleClass += "default-menu-item"
+                setOnAction { item?.let(onEntryClick) }
+            },
         )
+
+        init {
+            setOnMouseClicked { event ->
+                if (event.button == MouseButton.PRIMARY && event.clickCount == 2) {
+                    item?.let(onEntryClick)
+                }
+            }
+        }
+
+        override fun updateItem(item: PayeeRegisterEntry?, empty: Boolean) {
+            super.updateItem(item, empty)
+            pseudoClassStateChanged(
+                FUTURE_PSEUDO_CLASS,
+                item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
+            )
+            contextMenu = if (empty || item == null) null else entryContextMenu
+        }
     }
 
     private companion object {
         val FUTURE_PSEUDO_CLASS: PseudoClass = PseudoClass.getPseudoClass("future")
+        val COLUMN_LAYOUT_KEY = columnLayoutKey("payee.register.columns")
     }
 }
 

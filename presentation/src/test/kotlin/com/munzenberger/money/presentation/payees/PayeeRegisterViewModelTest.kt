@@ -253,6 +253,18 @@ class PayeeRegisterViewModelTest {
         assertEquals(listOf(Route.PayeeRegister(payee.id)), navigator.backStack.value)
     }
 
+    @Test
+    fun `onTransactionClick pushes the transaction details route for the transaction`() = runTest {
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
+
+        viewModel().onTransactionClick(groceries.transactionId)
+
+        assertEquals(
+            listOf(Route.PayeeRegister(payee.id), Route.TransactionDetails(groceries.transactionId)),
+            navigator.backStack.value,
+        )
+    }
+
     private fun registerEntry(amount: Money) = PayeeRegisterEntry(
         transactionId = TransactionId(),
         accountId = AccountId(),
