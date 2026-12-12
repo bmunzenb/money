@@ -4,7 +4,7 @@ This is a Kotlin JVM project with a JavaFX desktop app.
 * [/presentation](./presentation) is the UI-independent presentation layer: ViewModels, navigation,
   and dependency injection.
 * [/core](./core) holds the use cases (business logic).
-* [/data-api](./data-api) defines the repository interfaces, and [/data-sql](./data-sql)
+* [/data-api](./data-api) defines the repository interfaces, and [/data-sqlite](./data-sqlite)
   implements them with SQLDelight.
 
 Module dependencies (solid arrows are `api`, dashed arrows are `implementation`):
@@ -12,10 +12,10 @@ Module dependencies (solid arrows are `api`, dashed arrows are `implementation`)
 ```mermaid
 graph TD
     desktop-javafx -.-> presentation
-    desktop-javafx -.-> data-sql
+    desktop-javafx -.-> data-sqlite
     presentation --> core
     core --> data-api
-    data-sql --> data-api
+    data-sqlite --> data-api
 ```
 
 ### Requirements

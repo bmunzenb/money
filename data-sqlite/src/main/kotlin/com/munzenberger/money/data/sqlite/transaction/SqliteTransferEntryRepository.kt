@@ -1,0 +1,91 @@
+package com.munzenberger.money.data.sqlite.transaction
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
+import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.transaction.TransactionId
+import com.munzenberger.money.data.api.transaction.TransferEntry
+import com.munzenberger.money.data.api.transaction.TransferEntryId
+import com.munzenberger.money.data.api.transaction.TransferEntryRepository
+import com.munzenberger.money.data.api.transaction.TransferEntryWriter
+import com.munzenberger.money.data.sqlite.MoneyDatabase
+import com.munzenberger.money.data.sqlite.requireOneRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlin.coroutines.CoroutineContext
+import kotlin.uuid.Uuid
+
+internal class SqliteTransferEntryRepository(
+    private val database: MoneyDatabase,
+    private val context: CoroutineContext = Dispatchers.IO,
+) : TransferEntryRepository, TransferEntryWriter {
+
+    override fun transferEntryById(transferEntryId: TransferEntryId): Flow<TransferEntry?> =
+        database.transferEntryQueries
+            .selectById(transferEntryId.value, ::mapTransferEntry)
+            .asFlow()
+            .mapToOneOrNull(context)
+
+    override fun transferEntriesByTransactionId(transactionId: TransactionId): Flow<List<TransferEntry>> =
+        database.transferEntryQueries
+            .selectByTransactionId(transactionId.value, ::mapTransferEntry)
+            .asFlow()
+            .mapToList(context)
+
+    override fun add(transferEntry: TransferEntry) {
+        database.transferEntryQueries.insert(
+            id = transferEntry.id.value,
+            transaction_id = transferEntry.transactionId.value,
+            account_id = transferEntry.accountId.value,
+            amount = transferEntry.amount.value,
+            number = transferEntry.number,
+            memo = transferEntry.memo,
+            status_id = transferEntry.status.id.value,
+            order_in_transaction = transferEntry.orderInTransaction.toLong(),
+        )
+    }
+
+    override fun update(transferEntry: TransferEntry) {
+        database.transferEntryQueries.update(
+            transaction_id = transferEntry.transactionId.value,
+            account_id = transferEntry.accountId.value,
+            amount = transferEntry.amount.value,
+            number = transferEntry.number,
+            memo = transferEntry.memo,
+            status_id = transferEntry.status.id.value,
+            order_in_transaction = transferEntry.orderInTransaction.toLong(),
+            id = transferEntry.id.value,
+        ).requireOneRow { "No transfer entry with id ${transferEntry.id.value}" }
+    }
+
+    override fun removeById(transferEntryId: TransferEntryId) {
+        database.transferEntryQueries.deleteById(transferEntryId.value)
+    }
+
+    override fun removeTransferEntriesByTransactionId(transactionId: TransactionId) {
+        database.transferEntryQueries.deleteByTransactionId(transactionId.value)
+    }
+
+    private fun mapTransferEntry(
+        id: Uuid,
+        transactionId: Uuid,
+        accountId: Uuid,
+        amount: Long,
+        number: String?,
+        memo: String?,
+        statusId: Long,
+        statusValue: String,
+        orderInTransaction: Long,
+    ) = TransferEntry(
+        id = TransferEntryId(id),
+        transactionId = TransactionId(transactionId),
+        accountId = AccountId(accountId),
+        amount = Money(amount),
+        number = number,
+        memo = memo,
+        status = transactionStatus(statusId, statusValue),
+        orderInTransaction = orderInTransaction.toInt(),
+    )
+}

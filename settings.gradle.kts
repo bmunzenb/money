@@ -37,5 +37,5 @@ plugins {
 include(":desktop-javafx")
 include(":presentation")
 include(":data-api")
-include(":data-sql")
+include(":data-sqlite")
 include(":core")

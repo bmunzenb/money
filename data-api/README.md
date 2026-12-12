@@ -1,6 +1,6 @@
 # data-api
 
-The repository interfaces and data models for Money, implemented by [/data-sql](../data-sql/src).
+The repository interfaces and data models for Money, implemented by [/data-sqlite](../data-sqlite/src).
 
 ### Entity relationships
 
