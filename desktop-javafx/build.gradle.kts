@@ -7,7 +7,7 @@ plugins {
 
 dependencies {
     implementation(projects.presentation)
-    implementation(projects.dataSql)
+    implementation(projects.dataSqlite)
 
     implementation(libs.kotlinx.coroutinesJavafx)
     implementation(libs.ikonli.javafx)
