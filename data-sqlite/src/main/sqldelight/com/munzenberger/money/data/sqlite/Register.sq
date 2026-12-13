@@ -114,3 +114,31 @@ JOIN Account ON t.account_id = Account.id
 JOIN Payee ON t.payee_id = Payee.id
 WHERE t.payee_id = ?
 ORDER BY t.date, t.created, t.id;
+
+-- The category entries of the transactions with a payee, with the same columns as selectCategoryEntries.
+selectPayeeCategoryEntries:
+SELECT
+    CategoryEntry.id AS id,
+    CategoryEntry.transaction_id AS transaction_id,
+    CategoryEntry.category_id AS category_id,
+    Category.name AS category_name,
+    CategoryEntry.amount AS amount,
+    CategoryEntry.order_in_transaction AS order_in_transaction
+FROM CategoryEntry
+JOIN "Transaction" AS t ON CategoryEntry.transaction_id = t.id
+JOIN Category ON CategoryEntry.category_id = Category.id
+WHERE t.payee_id = ?;
+
+-- The transfer entries of the transactions with a payee, with the same columns as selectTransferEntries.
+selectPayeeTransferEntries:
+SELECT
+    TransferEntry.id AS id,
+    TransferEntry.transaction_id AS transaction_id,
+    TransferEntry.account_id AS account_id,
+    Account.name AS account_name,
+    TransferEntry.amount AS amount,
+    TransferEntry.order_in_transaction AS order_in_transaction
+FROM TransferEntry
+JOIN "Transaction" AS t ON TransferEntry.transaction_id = t.id
+JOIN Account ON TransferEntry.account_id = Account.id
+WHERE t.payee_id = ?;

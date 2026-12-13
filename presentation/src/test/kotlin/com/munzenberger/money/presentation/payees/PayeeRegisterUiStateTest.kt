@@ -67,5 +67,6 @@ class PayeeRegisterUiStateTest {
         payeeId = PayeeId(),
         payeeName = "Grocery Store",
         amount = amount,
+        entries = emptyList(),
     )
 }
