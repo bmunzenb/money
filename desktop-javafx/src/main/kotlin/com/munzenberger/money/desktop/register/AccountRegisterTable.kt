@@ -2,15 +2,12 @@ package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
-import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
-import com.munzenberger.money.desktop.categories.categoryPathText
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
 import com.munzenberger.money.desktop.components.textColumn
-import com.munzenberger.money.desktop.getString
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.register.RegisterAmountColumns
@@ -235,15 +232,6 @@ class AccountRegisterTable(
 
 /** The entry's category, or the account it transfers to, or null if it has neither. */
 private fun AccountRegisterEntry.category(): String? = when (this) {
-    is AccountRegisterEntry.Transaction -> when (entries.size) {
-        0 -> null
-        1 -> entries.single().title()
-        else -> strings.getString("register_split_value")
-    }
-    is AccountRegisterEntry.Transfer -> strings.getString("register_transfer_value", accountName)
-}
-
-private fun RegisterTransactionEntry.title(): String = when (this) {
-    is RegisterTransactionEntry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
-    is RegisterTransactionEntry.Transfer -> strings.getString("register_transfer_value", accountName)
+    is AccountRegisterEntry.Transaction -> registerCategoryText(entries)
+    is AccountRegisterEntry.Transfer -> registerTransferText(accountName)
 }
