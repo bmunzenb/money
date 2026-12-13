@@ -2,6 +2,7 @@ package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.desktop.categories.categoryPathText
@@ -242,7 +243,7 @@ private fun AccountRegisterEntry.category(): String? = when (this) {
     is AccountRegisterEntry.Transfer -> strings.getString("register_transfer_value", accountName)
 }
 
-private fun AccountRegisterEntry.Transaction.Entry.title(): String = when (this) {
-    is AccountRegisterEntry.Transaction.Entry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
-    is AccountRegisterEntry.Transaction.Entry.Transfer -> strings.getString("register_transfer_value", accountName)
+private fun RegisterTransactionEntry.title(): String = when (this) {
+    is RegisterTransactionEntry.Category -> categoryPathText(ancestorCategoryNames + categoryName)
+    is RegisterTransactionEntry.Transfer -> strings.getString("register_transfer_value", accountName)
 }

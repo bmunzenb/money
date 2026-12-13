@@ -19,6 +19,7 @@ import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntry
 import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -207,7 +208,7 @@ class SqliteRegisterRepositoryTest {
             memo = "Weekly shop",
             status = cleared,
             entries = listOf(
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = entry.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
@@ -245,7 +246,7 @@ class SqliteRegisterRepositoryTest {
         fixture.addCategoryEntry(transaction, premium, amount = -300, orderInTransaction = 2)
 
         val entries = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries
-            .map { it as AccountRegisterEntry.Transaction.Entry.Category }
+            .map { it as RegisterTransactionEntry.Category }
         assertEquals(
             listOf(
                 "Auto" to emptyList(),
@@ -268,7 +269,7 @@ class SqliteRegisterRepositoryTest {
         fixture.addCategoryEntry(transaction, c, amount = -100)
 
         val entry = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries.single()
-        assertEquals(listOf("A", "B"), (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames)
+        assertEquals(listOf("A", "B"), (entry as RegisterTransactionEntry.Category).ancestorCategoryNames)
     }
 
     @Test
@@ -288,7 +289,7 @@ class SqliteRegisterRepositoryTest {
         val entry = (flow.first().single() as AccountRegisterEntry.Transaction).entries.single()
         assertEquals(
             listOf("House", "Utilities"),
-            (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames,
+            (entry as RegisterTransactionEntry.Category).ancestorCategoryNames,
         )
     }
 
@@ -307,20 +308,20 @@ class SqliteRegisterRepositoryTest {
         val entry = fixture.register(account).single() as AccountRegisterEntry.Transaction
         assertEquals(
             listOf(
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = first.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
                     ancestorCategoryNames = emptyList(),
                     amount = Money(-200),
                 ),
-                AccountRegisterEntry.Transaction.Entry.Transfer(
+                RegisterTransactionEntry.Transfer(
                     transferEntryId = transfer.id,
                     accountId = savings.id,
                     accountName = "Savings",
                     amount = Money(-1000),
                 ),
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = second.id,
                     categoryId = dining.id,
                     categoryName = "Dining",
@@ -461,7 +462,7 @@ class SqliteRegisterRepositoryTest {
         fixture.categories.update(category.copy(name = "Food"))
         val entry = flow.first().single() as AccountRegisterEntry.Transaction
         assertEquals("Market", entry.payeeName)
-        assertEquals("Food", (entry.entries.single() as AccountRegisterEntry.Transaction.Entry.Category).categoryName)
+        assertEquals("Food", (entry.entries.single() as RegisterTransactionEntry.Category).categoryName)
     }
 
     @Test
