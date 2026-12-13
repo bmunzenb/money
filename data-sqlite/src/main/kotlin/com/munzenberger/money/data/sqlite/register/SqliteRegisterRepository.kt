@@ -100,7 +100,6 @@ internal class SqliteRegisterRepository(
                 date,
                 entryPayeeId,
                 payeeName,
-                amount,
                 ->
                 PayeeRegisterRow(
                     transactionId = TransactionId(transactionId),
@@ -109,7 +108,6 @@ internal class SqliteRegisterRepository(
                     date = LocalDate.fromEpochDays(date),
                     payeeId = PayeeId(entryPayeeId),
                     payeeName = payeeName,
-                    amount = Money(amount),
                 )
             }
 
@@ -248,8 +246,9 @@ internal class SqliteRegisterRepository(
         val date: LocalDate,
         val payeeId: PayeeId,
         val payeeName: String,
-        val amount: Money,
     ) {
+        // The amount is summed from the same entries the register entry shows, so the two always agree, even in a
+        // register emitted before all of its queries have reread.
         fun toEntry(entries: List<RegisterTransactionEntry>) = PayeeRegisterEntry(
             transactionId = transactionId,
             accountId = accountId,
@@ -257,7 +256,7 @@ internal class SqliteRegisterRepository(
             date = date,
             payeeId = payeeId,
             payeeName = payeeName,
-            amount = amount,
+            amount = entries.total(),
             entries = entries,
         )
     }
@@ -282,7 +281,7 @@ internal class SqliteRegisterRepository(
         val status: TransactionStatus,
     ) {
         fun toRegisterRow(entries: List<RegisterTransactionEntry>): RegisterRow {
-            val amount = entries.fold(Money(0)) { sum, entry -> sum + entry.amount }
+            val amount = entries.total()
             return RegisterRow(
                 id = transactionId,
                 date = date,
@@ -419,6 +418,9 @@ private data class CategoryEntryRow(
         ),
     )
 }
+
+/** A transaction's amount: the sum of its entries' amounts, or zero if it has none. */
+private fun List<RegisterTransactionEntry>.total(): Money = fold(Money(0)) { sum, entry -> sum + entry.amount }
 
 /**
  * The entries' [RegisterTransactionEntry]s, grouped by their transaction's id, each group in its order in the
