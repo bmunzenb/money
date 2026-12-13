@@ -19,6 +19,7 @@ import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntry
 import com.munzenberger.money.data.api.transaction.Transaction
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -207,7 +208,7 @@ class SqliteRegisterRepositoryTest {
             memo = "Weekly shop",
             status = cleared,
             entries = listOf(
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = entry.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
@@ -245,7 +246,7 @@ class SqliteRegisterRepositoryTest {
         fixture.addCategoryEntry(transaction, premium, amount = -300, orderInTransaction = 2)
 
         val entries = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries
-            .map { it as AccountRegisterEntry.Transaction.Entry.Category }
+            .map { it as RegisterTransactionEntry.Category }
         assertEquals(
             listOf(
                 "Auto" to emptyList(),
@@ -268,7 +269,7 @@ class SqliteRegisterRepositoryTest {
         fixture.addCategoryEntry(transaction, c, amount = -100)
 
         val entry = (fixture.register(account).single() as AccountRegisterEntry.Transaction).entries.single()
-        assertEquals(listOf("A", "B"), (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames)
+        assertEquals(listOf("A", "B"), (entry as RegisterTransactionEntry.Category).ancestorCategoryNames)
     }
 
     @Test
@@ -288,7 +289,7 @@ class SqliteRegisterRepositoryTest {
         val entry = (flow.first().single() as AccountRegisterEntry.Transaction).entries.single()
         assertEquals(
             listOf("House", "Utilities"),
-            (entry as AccountRegisterEntry.Transaction.Entry.Category).ancestorCategoryNames,
+            (entry as RegisterTransactionEntry.Category).ancestorCategoryNames,
         )
     }
 
@@ -307,20 +308,20 @@ class SqliteRegisterRepositoryTest {
         val entry = fixture.register(account).single() as AccountRegisterEntry.Transaction
         assertEquals(
             listOf(
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = first.id,
                     categoryId = groceries.id,
                     categoryName = "Groceries",
                     ancestorCategoryNames = emptyList(),
                     amount = Money(-200),
                 ),
-                AccountRegisterEntry.Transaction.Entry.Transfer(
+                RegisterTransactionEntry.Transfer(
                     transferEntryId = transfer.id,
                     accountId = savings.id,
                     accountName = "Savings",
                     amount = Money(-1000),
                 ),
-                AccountRegisterEntry.Transaction.Entry.Category(
+                RegisterTransactionEntry.Category(
                     categoryEntryId = second.id,
                     categoryId = dining.id,
                     categoryName = "Dining",
@@ -461,7 +462,7 @@ class SqliteRegisterRepositoryTest {
         fixture.categories.update(category.copy(name = "Food"))
         val entry = flow.first().single() as AccountRegisterEntry.Transaction
         assertEquals("Market", entry.payeeName)
-        assertEquals("Food", (entry.entries.single() as AccountRegisterEntry.Transaction.Entry.Category).categoryName)
+        assertEquals("Food", (entry.entries.single() as RegisterTransactionEntry.Category).categoryName)
     }
 
     @Test
@@ -608,18 +609,21 @@ class SqliteRegisterRepositoryTest {
     }
 
     @Test
-    fun `payee register entry is mapped with its transaction's account and date, and the sum of its entries`() =
+    fun `payee register entry is mapped with its transaction's account, date and entries, and their sum`() =
         runTest {
             val fixture = createFixture()
             val account = fixture.createAccount(name = "Checking")
             val savings = fixture.createAccount(name = "Savings")
             val payee = fixture.createPayee("Grocer")
-            val groceries = fixture.createCategory("Groceries")
+            val food = fixture.createCategory("Food")
+            val groceries = fixture.createCategory("Groceries", parent = food)
             val household = fixture.createCategory("Household")
             val transaction = fixture.createTransaction(account, date = LocalDate(2024, 2, 3), payee = payee)
-            fixture.addCategoryEntry(transaction, groceries, amount = -2500, orderInTransaction = 0)
-            fixture.addCategoryEntry(transaction, household, amount = -700, orderInTransaction = 1)
-            fixture.addTransferEntry(transaction, savings, amount = 1000, orderInTransaction = 2)
+            // Added out of order, so the entries are ordered by their order in the transaction.
+            val transfer = fixture.addTransferEntry(transaction, savings, amount = 1000, orderInTransaction = 2)
+            val householdEntry = fixture.addCategoryEntry(transaction, household, amount = -700, orderInTransaction = 1)
+            val groceriesEntry =
+                fixture.addCategoryEntry(transaction, groceries, amount = -2500, orderInTransaction = 0)
 
             val expected = PayeeRegisterEntry(
                 transactionId = transaction.id,
@@ -629,9 +633,53 @@ class SqliteRegisterRepositoryTest {
                 payeeId = payee.id,
                 payeeName = "Grocer",
                 amount = Money(-2200),
+                entries = listOf(
+                    RegisterTransactionEntry.Category(
+                        categoryEntryId = groceriesEntry.id,
+                        categoryId = groceries.id,
+                        categoryName = "Groceries",
+                        ancestorCategoryNames = listOf("Food"),
+                        amount = Money(-2500),
+                    ),
+                    RegisterTransactionEntry.Category(
+                        categoryEntryId = householdEntry.id,
+                        categoryId = household.id,
+                        categoryName = "Household",
+                        ancestorCategoryNames = emptyList(),
+                        amount = Money(-700),
+                    ),
+                    RegisterTransactionEntry.Transfer(
+                        transferEntryId = transfer.id,
+                        accountId = savings.id,
+                        accountName = "Savings",
+                        amount = Money(1000),
+                    ),
+                ),
             )
             assertEquals(listOf(expected), fixture.register(payee))
         }
+
+    @Test
+    fun `payee register entries have only their own transaction's entries`() = runTest {
+        val fixture = createFixture()
+        val account = fixture.createAccount()
+        val payee = fixture.createPayee("Grocer")
+        val groceries = fixture.createCategory("Groceries")
+        val dining = fixture.createCategory("Dining")
+        val first = fixture.createTransaction(account, date = LocalDate(2024, 1, 1), payee = payee)
+        val second = fixture.createTransaction(account, date = LocalDate(2024, 1, 2), payee = payee)
+        val other = fixture.createTransaction(account, date = LocalDate(2024, 1, 3))
+        fixture.addCategoryEntry(first, groceries, amount = -100)
+        fixture.addCategoryEntry(second, dining, amount = -200)
+        fixture.addCategoryEntry(other, groceries, amount = -300)
+
+        assertEquals(
+            listOf(listOf("Groceries"), listOf("Dining")),
+            fixture.register(payee).map { entry ->
+                entry.entries.map { (it as RegisterTransactionEntry.Category).categoryName }
+            },
+        )
+    }
 
     @Test
     fun `payee register entry for a transaction without entries has zero amount`() = runTest {
@@ -665,23 +713,35 @@ class SqliteRegisterRepositoryTest {
         }
 
     @Test
-    fun `payee register reflects later entries and renamed accounts and payees`() = runTest {
+    fun `payee register reflects later entries and renamed accounts, payees and categories`() = runTest {
         val fixture = createFixture()
         val account = fixture.createAccount(name = "Checking")
+        val savings = fixture.createAccount(name = "Savings")
         val payee = fixture.createPayee("Grocer")
-        val groceries = fixture.createCategory("Groceries")
+        val food = fixture.createCategory("Food")
+        val groceries = fixture.createCategory("Groceries", parent = food)
         val transaction = fixture.createTransaction(account, payee = payee)
         val flow = fixture.repository.registerEntriesForPayee(payee.id)
         assertEquals(Money(0), flow.first().single().amount)
 
-        fixture.addCategoryEntry(transaction, groceries, amount = -100)
+        fixture.addCategoryEntry(transaction, groceries, amount = -100, orderInTransaction = 0)
         assertEquals(Money(-100), flow.first().single().amount)
 
+        fixture.addTransferEntry(transaction, savings, amount = -50, orderInTransaction = 1)
+        assertEquals(Money(-150), flow.first().single().amount)
+
         fixture.accounts.update(account.copy(name = "Main"))
+        fixture.accounts.update(savings.copy(name = "Reserve"))
         fixture.payees.update(payee.copy(name = "Market"))
+        fixture.categories.update(food.copy(name = "Household"))
+        fixture.categories.update(groceries.copy(name = "Supplies"))
         val entry = flow.first().single()
         assertEquals("Main", entry.accountName)
         assertEquals("Market", entry.payeeName)
+        val (categoryEntry, transferEntry) = entry.entries
+        assertEquals("Supplies", (categoryEntry as RegisterTransactionEntry.Category).categoryName)
+        assertEquals(listOf("Household"), categoryEntry.ancestorCategoryNames)
+        assertEquals("Reserve", (transferEntry as RegisterTransactionEntry.Transfer).accountName)
 
         fixture.transactions.update(transaction.copy(payeeId = null))
         assertTrue(flow.first().isEmpty())

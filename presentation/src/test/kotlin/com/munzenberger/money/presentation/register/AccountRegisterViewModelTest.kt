@@ -19,6 +19,7 @@ import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatus
@@ -221,7 +222,7 @@ class AccountRegisterViewModelTest {
 
     @Test
     fun `state keeps a liability account's balance and entries' signs`() = runTest {
-        val categoryEntry = AccountRegisterEntry.Transaction.Entry.Category(
+        val categoryEntry = RegisterTransactionEntry.Category(
             categoryEntryId = CategoryEntryId(),
             categoryId = CategoryId(),
             categoryName = "Dining",

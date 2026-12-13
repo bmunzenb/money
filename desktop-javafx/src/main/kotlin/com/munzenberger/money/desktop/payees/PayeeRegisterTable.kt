@@ -7,6 +7,7 @@ import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
 import com.munzenberger.money.desktop.components.showAmount
 import com.munzenberger.money.desktop.components.textColumn
+import com.munzenberger.money.desktop.register.registerCategoryText
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import javafx.beans.property.ReadOnlyObjectWrapper
@@ -25,9 +26,9 @@ import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDate
 
 /**
- * A payee register's table of entries, with each entry's date, account and amount, shown in the register's order until
- * a column is sorted. Sorting keeps applying as the entries change. Its amounts keep their signs, with negative amounts
- * in red. Entries dated after today are dimmed.
+ * A payee register's table of entries, with each entry's date, account, category and amount, shown in the register's
+ * order until a column is sorted. Sorting keeps applying as the entries change. Its amounts keep their signs, with
+ * negative amounts in red. Entries dated after today are dimmed.
  *
  * The columns stretch to fill the table's width. They start at the same width, so they share it equally. Resizing a
  * column takes the space from the last column only, leaving the others as they are. Their order and widths are saved in
@@ -52,6 +53,14 @@ class PayeeRegisterTable(
         it.accountName
     }
 
+    // The transaction's category, or the account it transfers to, or that it's split.
+    private val categoryColumn = textColumn<PayeeRegisterEntry>(
+        id = "category",
+        titleKey = "register_category_column_title",
+    ) {
+        registerCategoryText(it.entries).orEmpty()
+    }
+
     // A right-aligned column of amounts, with negative amounts in red.
     private val amountColumn = TableColumn<PayeeRegisterEntry, Money?>(
         strings.getString("payee_register_amount_column_title"),
@@ -71,7 +80,7 @@ class PayeeRegisterTable(
             comparatorProperty().bind(this@PayeeRegisterTable.comparatorProperty())
         }
         columnResizePolicy = CONSTRAINED_RESIZE_POLICY_LAST_COLUMN
-        columns.setAll(dateColumn, accountColumn, amountColumn)
+        columns.setAll(dateColumn, accountColumn, categoryColumn, amountColumn)
         saveColumnLayout(preferences, COLUMN_LAYOUT_KEY)
         setRowFactory { PayeeRegisterTableRow() }
         // Opens the selected entry's transaction on Enter, as a double click does.

@@ -273,5 +273,6 @@ class PayeeRegisterViewModelTest {
         payeeId = payee.id,
         payeeName = payee.name,
         amount = amount,
+        entries = emptyList(),
     )
 }

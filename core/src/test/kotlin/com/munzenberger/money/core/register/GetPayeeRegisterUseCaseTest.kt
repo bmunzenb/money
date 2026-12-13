@@ -78,5 +78,6 @@ class GetPayeeRegisterUseCaseTest {
         payeeId = payeeId,
         payeeName = "Grocer",
         amount = Money(-25),
+        entries = emptyList(),
     )
 }

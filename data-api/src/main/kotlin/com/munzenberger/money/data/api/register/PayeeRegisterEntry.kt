@@ -19,4 +19,6 @@ data class PayeeRegisterEntry(
      * [TransactionEntry.amount].
      */
     val amount: Money,
+    /** The transaction's entries, in their order in the transaction. */
+    val entries: List<RegisterTransactionEntry>,
 )
