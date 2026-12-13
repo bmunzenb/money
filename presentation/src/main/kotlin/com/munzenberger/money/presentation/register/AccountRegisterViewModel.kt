@@ -6,6 +6,7 @@ import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
 import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
+import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
@@ -112,6 +113,11 @@ class AccountRegisterViewModel(
 
     fun onTransferClick(transferEntryId: TransferEntryId) {
         navigator.navigate { add(Route.TransferDetails(transferEntryId)) }
+    }
+
+    /** Opens the register of the payee with [payeeId], such as an entry's payee. */
+    fun onPayeeClick(payeeId: PayeeId) {
+        navigator.navigate { add(Route.PayeeRegister(payeeId)) }
     }
 
     /** Asks the user to confirm deleting the transaction with [transactionId], by setting the pending deletion. */
