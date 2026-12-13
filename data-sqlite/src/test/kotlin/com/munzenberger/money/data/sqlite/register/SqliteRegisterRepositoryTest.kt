@@ -488,6 +488,36 @@ class SqliteRegisterRepositoryTest {
     }
 
     @Test
+    fun `payee register collector settles on later entries and renamed accounts and categories`() = runTest {
+        val fixture = createFixture()
+        val account = fixture.createAccount(name = "Checking")
+        val savings = fixture.createAccount(name = "Savings")
+        val payee = fixture.createPayee("Grocer")
+        val food = fixture.createCategory("Food")
+        val groceries = fixture.createCategory("Groceries", parent = food)
+        val transaction = fixture.createTransaction(account, payee = payee)
+        val emissions = mutableListOf<List<PayeeRegisterEntry>>()
+        backgroundScope.launch(fixture.dispatcher) {
+            fixture.repository.registerEntriesForPayee(payee.id).toList(emissions)
+        }
+        advanceUntilIdle()
+
+        fixture.addCategoryEntry(transaction, groceries, amount = -100, orderInTransaction = 0)
+        fixture.addTransferEntry(transaction, savings, amount = -50, orderInTransaction = 1)
+        fixture.accounts.update(savings.copy(name = "Reserve"))
+        fixture.categories.update(food.copy(name = "Household"))
+        fixture.categories.update(groceries.copy(name = "Supplies"))
+        advanceUntilIdle()
+
+        val entry = emissions.last().single()
+        assertEquals(Money(-150), entry.amount)
+        val (categoryEntry, transferEntry) = entry.entries
+        assertEquals("Supplies", (categoryEntry as RegisterTransactionEntry.Category).categoryName)
+        assertEquals(listOf("Household"), categoryEntry.ancestorCategoryNames)
+        assertEquals("Reserve", (transferEntry as RegisterTransactionEntry.Transfer).accountName)
+    }
+
+    @Test
     fun `registerEntriesForCategory emits empty list for an unknown category`() = runTest {
         val fixture = createFixture()
         assertTrue(fixture.repository.registerEntriesForCategory(CategoryId()).first().isEmpty())
