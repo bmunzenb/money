@@ -12,6 +12,7 @@ import com.munzenberger.money.data.api.category.Category
 import com.munzenberger.money.data.api.category.CategoryType
 import com.munzenberger.money.data.api.category.CategoryTypeConstant
 import com.munzenberger.money.data.api.category.CategoryTypeId
+import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -402,6 +403,19 @@ class CategoryRegisterViewModelTest {
 
         assertEquals(
             listOf(Route.CategoryRegister(category.id), Route.TransactionDetails(groceries.transactionId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onPayeeClick pushes the payee register route for the payee`() = runTest {
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
+        val payeeId = PayeeId()
+
+        viewModel().onPayeeClick(payeeId)
+
+        assertEquals(
+            listOf(Route.CategoryRegister(category.id), Route.PayeeRegister(payeeId)),
             navigator.backStack.value,
         )
     }

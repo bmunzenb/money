@@ -18,6 +18,7 @@ import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
 import com.munzenberger.money.data.api.category.CategoryId
+import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
@@ -696,6 +697,19 @@ class AccountRegisterViewModelTest {
 
         assertEquals(
             listOf(Route.AccountRegister(account.id), Route.TransferDetails(transferEntryId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onPayeeClick pushes the payee register route for the payee`() = runTest {
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val payeeId = PayeeId()
+
+        viewModel().onPayeeClick(payeeId)
+
+        assertEquals(
+            listOf(Route.AccountRegister(account.id), Route.PayeeRegister(payeeId)),
             navigator.backStack.value,
         )
     }
