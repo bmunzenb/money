@@ -35,7 +35,7 @@ import kotlin.uuid.Uuid
  * plus the amounts of every entry up to and including it.
  *
  * Also builds a category's register from the category entries in it and in its descendant categories, and a payee's
- * register from the transactions with it.
+ * register from the transactions with it, each with its category and transfer entries.
  */
 internal class SqliteRegisterRepository(
     private val database: MoneyDatabase,
@@ -50,8 +50,8 @@ internal class SqliteRegisterRepository(
         return combine(
             database.registerQueries.selectInitialBalance(id).asFlow().mapToOneOrNull(context),
             transactionRows(id).asFlow().mapToList(context),
-            categoryEntries(id),
-            transferEntryRows(id).asFlow().mapToList(context),
+            categoryEntries(database.registerQueries.selectCategoryEntries(id, ::categoryEntryRow)),
+            database.registerQueries.selectTransferEntries(id, ::transferEntryRow).asFlow().mapToList(context),
             transferRows(id).asFlow().mapToList(context)
         ) { initialBalance, transactionRows, categoryEntries, transferEntryRows, transferRows ->
             if (initialBalance == null) {
@@ -76,9 +76,24 @@ internal class SqliteRegisterRepository(
             entryRows.map { it.toEntry(ancestorCategoryNames(it.categoryId.value, categoriesById)) }
         }
 
-    override fun registerEntriesForPayee(payeeId: PayeeId): Flow<List<PayeeRegisterEntry>> =
+    // Like the account register, the entries are read separately from their transactions and attached to them, so a
+    // commit that changes both can emit in-between registers until they've all reread.
+    override fun registerEntriesForPayee(payeeId: PayeeId): Flow<List<PayeeRegisterEntry>> {
+        val id = payeeId.value
+        return combine(
+            payeeRegisterRows(id).asFlow().mapToList(context),
+            categoryEntries(database.registerQueries.selectPayeeCategoryEntries(id, ::categoryEntryRow)),
+            database.registerQueries.selectPayeeTransferEntries(id, ::transferEntryRow).asFlow().mapToList(context),
+        ) { payeeRows, categoryEntries, transferEntryRows ->
+            val entriesByTransactionId = entriesByTransactionId(categoryEntries + transferEntryRows)
+            payeeRows.map { it.toEntry(entriesByTransactionId[it.transactionId.value].orEmpty()) }
+        }
+    }
+
+    /** The payee register's rows, already in register order, before their entries are known. */
+    private fun payeeRegisterRows(payeeId: Uuid): Query<PayeeRegisterRow> =
         database.registerQueries
-            .selectPayeeRegisterEntries(payeeId.value) {
+            .selectPayeeRegisterEntries(payeeId) {
                 transactionId,
                 accountId,
                 accountName,
@@ -87,7 +102,7 @@ internal class SqliteRegisterRepository(
                 payeeName,
                 amount,
                 ->
-                PayeeRegisterEntry(
+                PayeeRegisterRow(
                     transactionId = TransactionId(transactionId),
                     accountId = AccountId(accountId),
                     accountName = accountName,
@@ -97,8 +112,6 @@ internal class SqliteRegisterRepository(
                     amount = Money(amount),
                 )
             }
-            .asFlow()
-            .mapToList(context)
 
     /** The category register's rows, already in register order, before their categories' ancestors are known. */
     private fun categoryRegisterRows(categoryId: Uuid): Query<CategoryRegisterRow> =
@@ -154,60 +167,21 @@ internal class SqliteRegisterRepository(
                 )
             }
 
-    /** The account's category entries, each with its category's ancestors, from the latest entries and categories. */
-    private fun categoryEntries(accountId: Uuid): Flow<List<EntryRow>> =
+    /**
+     * The category entries [categoryEntryRows] reads, each with its category's ancestors, from the latest entries and
+     * categories.
+     */
+    private fun categoryEntries(categoryEntryRows: Query<CategoryEntryRow>): Flow<List<EntryRow>> =
         combine(
-            categoryEntryRows(accountId).asFlow().mapToList(context),
+            categoryEntryRows.asFlow().mapToList(context),
             categoryParentRows().asFlow().mapToList(context),
         ) { entryRows, categoryRows ->
             val categoriesById = categoryRows.associateBy { it.id }
             entryRows.map { it.toEntryRow(ancestorCategoryNames(it.categoryId, categoriesById)) }
         }
 
-    private fun categoryEntryRows(accountId: Uuid): Query<CategoryEntryRow> =
-        database.registerQueries
-            .selectCategoryEntries(accountId) {
-                categoryEntryId,
-                transactionId,
-                categoryId,
-                categoryName,
-                amount,
-                orderInTransaction,
-                ->
-                CategoryEntryRow(
-                    categoryEntryId = CategoryEntryId(categoryEntryId),
-                    transactionId = transactionId,
-                    categoryId = categoryId,
-                    categoryName = categoryName,
-                    amount = Money(amount),
-                    orderInTransaction = orderInTransaction,
-                )
-            }
-
     private fun categoryParentRows(): Query<CategoryParentRow> =
         database.registerQueries.selectCategoryParents { id, name, parentId -> CategoryParentRow(id, name, parentId) }
-
-    private fun transferEntryRows(accountId: Uuid): Query<EntryRow> =
-        database.registerQueries
-            .selectTransferEntries(accountId) {
-                transferEntryId,
-                transactionId,
-                transferAccountId,
-                accountName,
-                amount,
-                orderInTransaction,
-                ->
-                EntryRow(
-                    transactionId = transactionId,
-                    orderInTransaction = orderInTransaction,
-                    entry = RegisterTransactionEntry.Transfer(
-                        transferEntryId = TransferEntryId(transferEntryId),
-                        accountId = AccountId(transferAccountId),
-                        accountName = accountName,
-                        amount = Money(amount),
-                    ),
-                )
-            }
 
     private fun transferRows(accountId: Uuid): Query<TransferRow> =
         database.registerQueries
@@ -249,9 +223,7 @@ internal class SqliteRegisterRepository(
         entries: List<EntryRow>,
         transfers: List<TransferRow>,
     ): List<AccountRegisterEntry> {
-        val entriesByTransactionId = entries
-            .groupBy { it.transactionId }
-            .mapValues { (_, rows) -> rows.sortedBy { it.orderInTransaction }.map { it.entry } }
+        val entriesByTransactionId = entriesByTransactionId(entries)
 
         val rows = transactions.map { transaction ->
             transaction.toRegisterRow(entriesByTransactionId[transaction.transactionId].orEmpty())
@@ -266,6 +238,28 @@ internal class SqliteRegisterRepository(
                 balance += row.amount
                 row.toEntry(balance)
             }
+    }
+
+    /** A payee register entry before its entries are known. */
+    private data class PayeeRegisterRow(
+        val transactionId: TransactionId,
+        val accountId: AccountId,
+        val accountName: String,
+        val date: LocalDate,
+        val payeeId: PayeeId,
+        val payeeName: String,
+        val amount: Money,
+    ) {
+        fun toEntry(entries: List<RegisterTransactionEntry>) = PayeeRegisterEntry(
+            transactionId = transactionId,
+            accountId = accountId,
+            accountName = accountName,
+            date = date,
+            payeeId = payeeId,
+            payeeName = payeeName,
+            amount = amount,
+            entries = entries,
+        )
     }
 
     /** A register entry before its balance is known. */
@@ -312,27 +306,6 @@ internal class SqliteRegisterRepository(
         }
     }
 
-    private data class CategoryEntryRow(
-        val categoryEntryId: CategoryEntryId,
-        val transactionId: Uuid,
-        val categoryId: Uuid,
-        val categoryName: String,
-        val amount: Money,
-        val orderInTransaction: Long,
-    ) {
-        fun toEntryRow(ancestorCategoryNames: List<String>) = EntryRow(
-            transactionId = transactionId,
-            orderInTransaction = orderInTransaction,
-            entry = RegisterTransactionEntry.Category(
-                categoryEntryId = categoryEntryId,
-                categoryId = CategoryId(categoryId),
-                categoryName = categoryName,
-                ancestorCategoryNames = ancestorCategoryNames,
-                amount = amount,
-            ),
-        )
-    }
-
     private data class CategoryRegisterRow(
         val categoryEntryId: CategoryEntryId,
         val transactionId: TransactionId,
@@ -359,12 +332,6 @@ internal class SqliteRegisterRepository(
             amount = amount,
         )
     }
-
-    private data class EntryRow(
-        val transactionId: Uuid,
-        val orderInTransaction: Long,
-        val entry: RegisterTransactionEntry,
-    )
 
     private data class TransferRow(
         val transferEntryId: TransferEntryId,
@@ -423,3 +390,77 @@ private fun ancestorCategoryNames(categoryId: Uuid, categoriesById: Map<Uuid, Ca
     }
     return names
 }
+
+/** A transaction's category or transfer entry, with its transaction and its order in it. */
+private data class EntryRow(
+    val transactionId: Uuid,
+    val orderInTransaction: Long,
+    val entry: RegisterTransactionEntry,
+)
+
+/** A category entry before its category's ancestors are known. */
+private data class CategoryEntryRow(
+    val categoryEntryId: CategoryEntryId,
+    val transactionId: Uuid,
+    val categoryId: Uuid,
+    val categoryName: String,
+    val amount: Money,
+    val orderInTransaction: Long,
+) {
+    fun toEntryRow(ancestorCategoryNames: List<String>) = EntryRow(
+        transactionId = transactionId,
+        orderInTransaction = orderInTransaction,
+        entry = RegisterTransactionEntry.Category(
+            categoryEntryId = categoryEntryId,
+            categoryId = CategoryId(categoryId),
+            categoryName = categoryName,
+            ancestorCategoryNames = ancestorCategoryNames,
+            amount = amount,
+        ),
+    )
+}
+
+/**
+ * The entries' [RegisterTransactionEntry]s, grouped by their transaction's id, each group in its order in the
+ * transaction.
+ */
+private fun entriesByTransactionId(entries: List<EntryRow>): Map<Uuid, List<RegisterTransactionEntry>> =
+    entries
+        .groupBy { it.transactionId }
+        .mapValues { (_, rows) -> rows.sortedBy { it.orderInTransaction }.map { it.entry } }
+
+// Maps a row of selectCategoryEntries or selectPayeeCategoryEntries, which have the same columns.
+private fun categoryEntryRow(
+    categoryEntryId: Uuid,
+    transactionId: Uuid,
+    categoryId: Uuid,
+    categoryName: String,
+    amount: Long,
+    orderInTransaction: Long,
+) = CategoryEntryRow(
+    categoryEntryId = CategoryEntryId(categoryEntryId),
+    transactionId = transactionId,
+    categoryId = categoryId,
+    categoryName = categoryName,
+    amount = Money(amount),
+    orderInTransaction = orderInTransaction,
+)
+
+// Maps a row of selectTransferEntries or selectPayeeTransferEntries, which have the same columns.
+private fun transferEntryRow(
+    transferEntryId: Uuid,
+    transactionId: Uuid,
+    transferAccountId: Uuid,
+    accountName: String,
+    amount: Long,
+    orderInTransaction: Long,
+) = EntryRow(
+    transactionId = transactionId,
+    orderInTransaction = orderInTransaction,
+    entry = RegisterTransactionEntry.Transfer(
+        transferEntryId = TransferEntryId(transferEntryId),
+        accountId = AccountId(transferAccountId),
+        accountName = accountName,
+        amount = Money(amount),
+    ),
+)

@@ -16,8 +16,8 @@ interface RegisterRepository {
     fun registerEntriesForCategory(categoryId: CategoryId): Flow<List<CategoryRegisterEntry>>
 
     /**
-     * The transactions with the payee with [payeeId], from every account, ordered by their date, then by when they
-     * were created. Emits an empty list for an unknown payee.
+     * The transactions with the payee with [payeeId], from every account, each with its entries, ordered by their
+     * date, then by when they were created. Emits an empty list for an unknown payee.
      */
     fun registerEntriesForPayee(payeeId: PayeeId): Flow<List<PayeeRegisterEntry>>
 }
