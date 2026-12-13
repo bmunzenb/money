@@ -11,6 +11,7 @@ import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.register.RegisterRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryId
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -199,7 +200,7 @@ internal class SqliteRegisterRepository(
                 EntryRow(
                     transactionId = transactionId,
                     orderInTransaction = orderInTransaction,
-                    entry = AccountRegisterEntry.Transaction.Entry.Transfer(
+                    entry = RegisterTransactionEntry.Transfer(
                         transferEntryId = TransferEntryId(transferEntryId),
                         accountId = AccountId(transferAccountId),
                         accountName = accountName,
@@ -286,7 +287,7 @@ internal class SqliteRegisterRepository(
         val memo: String?,
         val status: TransactionStatus,
     ) {
-        fun toRegisterRow(entries: List<AccountRegisterEntry.Transaction.Entry>): RegisterRow {
+        fun toRegisterRow(entries: List<RegisterTransactionEntry>): RegisterRow {
             val amount = entries.fold(Money(0)) { sum, entry -> sum + entry.amount }
             return RegisterRow(
                 id = transactionId,
@@ -322,7 +323,7 @@ internal class SqliteRegisterRepository(
         fun toEntryRow(ancestorCategoryNames: List<String>) = EntryRow(
             transactionId = transactionId,
             orderInTransaction = orderInTransaction,
-            entry = AccountRegisterEntry.Transaction.Entry.Category(
+            entry = RegisterTransactionEntry.Category(
                 categoryEntryId = categoryEntryId,
                 categoryId = CategoryId(categoryId),
                 categoryName = categoryName,
@@ -362,7 +363,7 @@ internal class SqliteRegisterRepository(
     private data class EntryRow(
         val transactionId: Uuid,
         val orderInTransaction: Long,
-        val entry: AccountRegisterEntry.Transaction.Entry,
+        val entry: RegisterTransactionEntry,
     )
 
     private data class TransferRow(
