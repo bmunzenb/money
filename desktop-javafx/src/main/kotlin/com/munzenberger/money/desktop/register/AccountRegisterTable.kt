@@ -179,7 +179,8 @@ class AccountRegisterTable(
     private inner class AccountRegisterTableRow : TableRow<AccountRegisterEntry>() {
         // The row reuses its menus for whichever entry it shows: a transfer's shows its details or those of the
         // transaction it belongs to, and a transaction's can also delete it. Both go to the entry's payee if it has
-        // one, so each has its own payee item, which updateItem names for the entry's payee.
+        // one, so each has its own payee item, which updateItem names for the entry's payee. A separator comes before
+        // the payee item, and shows only while it does.
         private val transferPayeeMenuItem = payeeMenuItem()
 
         private val transactionPayeeMenuItem = payeeMenuItem()
@@ -191,11 +192,13 @@ class AccountRegisterTable(
                     (item as? AccountRegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
                 }
             },
+            separatorBefore(transferPayeeMenuItem),
             transferPayeeMenuItem,
         )
 
         private val transactionContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transaction_entry_menu_item_title")),
+            separatorBefore(transactionPayeeMenuItem),
             transactionPayeeMenuItem,
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
@@ -212,6 +215,11 @@ class AccountRegisterTable(
 
         private fun payeeMenuItem() = MenuItem().apply {
             setOnAction { item?.payeeId?.let(onPayeeClick) }
+        }
+
+        // A separator that shows only while [menuItem] does.
+        private fun separatorBefore(menuItem: MenuItem) = SeparatorMenuItem().apply {
+            visibleProperty().bind(menuItem.visibleProperty())
         }
 
         // Names the payee item for the entry's payee, doubling underscores in the name so they show rather than being
