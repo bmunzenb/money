@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.category.GetCategoryPathUseCase
 import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
+import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
@@ -88,5 +89,10 @@ class CategoryRegisterViewModel(
 
     fun onTransactionClick(transactionId: TransactionId) {
         navigator.navigate { add(Route.TransactionDetails(transactionId)) }
+    }
+
+    /** Opens the register of the payee with [payeeId], such as an entry's payee. */
+    fun onPayeeClick(payeeId: PayeeId) {
+        navigator.navigate { add(Route.PayeeRegister(payeeId)) }
     }
 }
