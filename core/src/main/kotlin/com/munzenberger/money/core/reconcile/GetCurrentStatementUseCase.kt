@@ -1,4 +1,4 @@
-package com.munzenberger.money.core.account
+package com.munzenberger.money.core.reconcile
 
 import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.Money
@@ -12,7 +12,7 @@ import java.util.logging.Level
 import java.util.logging.Logger
 import kotlin.coroutines.cancellation.CancellationException
 
-private val logger = Logger.getLogger("com.munzenberger.money.core.account.GetCurrentStatementUseCase")
+private val logger = Logger.getLogger("com.munzenberger.money.core.reconcile.GetCurrentStatementUseCase")
 
 /**
  * Returns the statement to reconcile next for the account with [AccountId]: its unreconciled statement with the
