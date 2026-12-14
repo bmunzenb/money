@@ -2,6 +2,7 @@ package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
 import com.munzenberger.money.data.api.register.RegisterTransactionEntry
@@ -56,8 +57,10 @@ import java.time.LocalDate
  * entry of another account's transaction. A transfer's context menu instead has Open Transaction Details, which calls
  * [onTransferTransactionClick] with the id of that transaction.
  * A transfer, or a transaction whose only entry is a transfer, also has Go to Account, named for the account the
- * transfer is with, which calls [onAccountClick] with the account's id. An entry with a payee also has Go to Payee,
- * after Go to Account, named for the payee, which calls [onPayeeClick] with the payee's id.
+ * transfer is with, which calls [onAccountClick] with the account's id. A transaction whose only entry is a category
+ * entry instead has Go to Category, named for the category's path, which calls [onCategoryClick] with the category's
+ * id; a split transaction or a transfer has neither. An entry with a payee also has Go to Payee, after those, named for
+ * the payee, which calls [onPayeeClick] with the payee's id.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
@@ -66,6 +69,7 @@ class AccountRegisterTable(
     private val onTransferTransactionClick: (TransactionId) -> Unit,
     private val onPayeeClick: (PayeeId) -> Unit,
     private val onAccountClick: (AccountId) -> Unit,
+    private val onCategoryClick: (CategoryId) -> Unit,
 ): TableView<AccountRegisterEntry>() {
 
     private val numberColumn = column(id = "number", titleKey = "register_number_column_title") {
@@ -187,12 +191,22 @@ class AccountRegisterTable(
         // transaction it belongs to, and a transaction's can also delete it. Both go to the account the entry
         // transfers with if it's a transfer or a transaction whose only entry is a transfer, and to the entry's payee
         // if it has one, so each has its own account and payee items, which updateItem names for the entry's account
-        // and payee. A separator comes before these items, and shows only while one of them does.
+        // and payee. A transaction's can also go to the category of its only entry if that's a category entry, through
+        // a category item updateItem names for it. A separator comes before these items, and shows only while one of
+        // them does.
         private val transferAccountMenuItem = accountMenuItem()
 
         private val transferPayeeMenuItem = payeeMenuItem()
 
         private val transactionAccountMenuItem = accountMenuItem()
+
+        private val transactionCategoryMenuItem = MenuItem().apply {
+            setOnAction {
+                (item as? AccountRegisterEntry.Transaction)
+                    ?.let { singleCategoryEntry(it.entries) }
+                    ?.let { onCategoryClick(it.categoryId) }
+            }
+        }
 
         private val transactionPayeeMenuItem = payeeMenuItem()
 
@@ -210,8 +224,9 @@ class AccountRegisterTable(
 
         private val transactionContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transaction_entry_menu_item_title")),
-            separatorBefore(transactionAccountMenuItem, transactionPayeeMenuItem),
+            separatorBefore(transactionAccountMenuItem, transactionCategoryMenuItem, transactionPayeeMenuItem),
             transactionAccountMenuItem,
+            transactionCategoryMenuItem,
             transactionPayeeMenuItem,
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
@@ -250,6 +265,14 @@ class AccountRegisterTable(
             text = accountName?.let { strings.getString("register_account_menu_item_title", it.replace("_", "__")) }
         }
 
+        // Names the category item for the category of the entry's only entry, and hides it unless the entry is a
+        // transaction whose only entry is a category entry.
+        private fun MenuItem.showCategory(entry: AccountRegisterEntry?) {
+            val categoryEntry = (entry as? AccountRegisterEntry.Transaction)?.let { singleCategoryEntry(it.entries) }
+            isVisible = categoryEntry != null
+            text = categoryEntry?.let(::categoryMenuItemText)
+        }
+
         init {
             setOnMouseClicked { event ->
                 if (event.button == MouseButton.PRIMARY && event.clickCount == 2) {
@@ -267,6 +290,7 @@ class AccountRegisterTable(
             transferAccountMenuItem.showTransferAccount(item)
             transferPayeeMenuItem.showPayee(item)
             transactionAccountMenuItem.showTransferAccount(item)
+            transactionCategoryMenuItem.showCategory(item)
             transactionPayeeMenuItem.showPayee(item)
             contextMenu = when {
                 empty -> null

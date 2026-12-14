@@ -7,6 +7,7 @@ import com.munzenberger.money.data.api.EntityNotFoundException
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.Payee
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -274,6 +275,19 @@ class PayeeRegisterViewModelTest {
 
         assertEquals(
             listOf(Route.PayeeRegister(payee.id), Route.AccountRegister(accountId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onCategoryClick pushes the category register route for the category`() = runTest {
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
+        val categoryId = CategoryId()
+
+        viewModel().onCategoryClick(categoryId)
+
+        assertEquals(
+            listOf(Route.PayeeRegister(payee.id), Route.CategoryRegister(categoryId)),
             navigator.backStack.value,
         )
     }
