@@ -34,6 +34,10 @@ val navigationRouter: (route: Route, scope: ScreenScope) -> Destination = { rout
             Destination.Dialog(screen, strings.getString("account_settings_title"), screen::onCloseRequest)
         }
         is Route.AccountRegister -> Destination.Screen(AccountRegisterScreen(scope, route))
+        is Route.BalanceAccount -> Destination.Dialog(
+            placeholderScreen(route),
+            strings.getString("balance_account_title"),
+        )
         is Route.NewTransaction -> TransactionDetailsScreen(scope, route).let { screen ->
             Destination.Dialog(screen, strings.getString("new_transaction_title"), screen::onCloseRequest)
         }

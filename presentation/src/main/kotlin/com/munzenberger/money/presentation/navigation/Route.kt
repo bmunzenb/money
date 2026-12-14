@@ -28,6 +28,10 @@ sealed interface Route {
     @Serializable
     data class AccountRegister(val accountId: AccountId) : Route
 
+    /** Begins balancing the account with [accountId] against a statement. */
+    @Serializable
+    data class BalanceAccount(val accountId: AccountId) : Route
+
     @Serializable
     sealed interface TransactionFormRoute : Route
 

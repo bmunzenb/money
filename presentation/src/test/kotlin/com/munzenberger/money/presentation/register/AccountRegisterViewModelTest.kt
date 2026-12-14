@@ -677,6 +677,57 @@ class AccountRegisterViewModelTest {
     }
 
     @Test
+    fun `onBalanceAccountClick pushes the balance account route for the route's account`() = runTest {
+        every { getAccountRegister(any(), any(), any(), any()) } returns flowOf(Result.success(register(emptyList())))
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertTrue(expectMostRecentItem().canBalanceAccount)
+
+            viewModel.onBalanceAccountClick()
+        }
+
+        assertEquals(
+            listOf(Route.AccountRegister(account.id), Route.BalanceAccount(account.id)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onBalanceAccountClick does nothing while the register loads`() = runTest {
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertFalse(expectMostRecentItem().canBalanceAccount)
+
+            viewModel.onBalanceAccountClick()
+        }
+
+        assertEquals(listOf(Route.AccountRegister(account.id)), navigator.backStack.value)
+    }
+
+    @Test
+    fun `onBalanceAccountClick does nothing when the register can't be loaded`() = runTest {
+        every { getAccountRegister(any(), any(), any(), any()) } returns
+            flowOf(Result.failure(EntityNotFoundException("No account")))
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val viewModel = viewModel()
+
+        viewModel.state.test {
+            runCurrent()
+            assertFalse(expectMostRecentItem().canBalanceAccount)
+
+            viewModel.onBalanceAccountClick()
+        }
+
+        assertEquals(listOf(Route.AccountRegister(account.id)), navigator.backStack.value)
+    }
+
+    @Test
     fun `onTransactionClick pushes the transaction details route for the transaction`() = runTest {
         navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
         val transactionId = TransactionId()

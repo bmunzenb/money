@@ -35,8 +35,8 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * An account's register, headed by the account's name, with a row of controls to filter its entries by status and
- * date, add a transaction, and see the account's settings, a table of its entries, and the account's balance below
- * them.
+ * date, add a transaction, balance the account, and see the account's settings, a table of its entries, and the
+ * account's balance below them.
  */
 class AccountRegisterScreen(
     scope: ScreenScope,
@@ -82,6 +82,11 @@ class AccountRegisterScreen(
         setOnAction { viewModel.onNewTransactionClick() }
     }
 
+    private val balanceAccountButton = Button(strings.getString("balance_account_button_title")).apply {
+        isDisable = true
+        setOnAction { viewModel.onBalanceAccountClick() }
+    }
+
     private val accountSettingsButton = Button(strings.getString("account_settings_button_title")).apply {
         isDisable = true
         setOnAction { viewModel.onAccountSettingsClick() }
@@ -99,6 +104,7 @@ class AccountRegisterScreen(
             dateFilterComboBox,
             spacer,
             newTransactionButton,
+            balanceAccountButton,
             accountSettingsButton,
         )
     }
@@ -162,6 +168,7 @@ class AccountRegisterScreen(
         dateFilterComboBox.value = state.dateFilter
 
         newTransactionButton.isDisable = !state.canAddTransaction
+        balanceAccountButton.isDisable = !state.canBalanceAccount
         accountSettingsButton.isDisable = !state.canOpenAccountSettings
 
         registerTable.placeholder = when (register) {

@@ -112,6 +112,11 @@ class AccountRegisterViewModel(
         navigator.navigate { add(Route.NewTransaction(route.accountId)) }
     }
 
+    fun onBalanceAccountClick() {
+        if (!state.value.canBalanceAccount) return
+        navigator.navigate { add(Route.BalanceAccount(route.accountId)) }
+    }
+
     fun onTransactionClick(transactionId: TransactionId) {
         navigator.navigate { add(Route.TransactionDetails(transactionId)) }
     }

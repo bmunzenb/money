@@ -29,6 +29,10 @@ data class AccountRegisterUiState(
     val canAddTransaction: Boolean
         get() = register is LoadState.Loaded
 
+    /** Whether the account can be balanced: once the register is loaded, so there's an account to balance. */
+    val canBalanceAccount: Boolean
+        get() = register is LoadState.Loaded
+
     /** The kind of account the amount columns are named for, once the register loads. */
     val amountColumns: LoadState<RegisterAmountColumns>
         get() = register.map { it.account.registerAmountColumns }
