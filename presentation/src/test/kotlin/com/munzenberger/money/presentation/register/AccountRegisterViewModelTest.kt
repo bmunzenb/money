@@ -62,6 +62,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LargeClass")
 class AccountRegisterViewModelTest {
 
     @BeforeTest

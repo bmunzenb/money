@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Each of the register's actions is its own function, including a Go to function for each kind of register its
+// entries lead to, so it has more than detekt's limit.
+@Suppress("TooManyFunctions")
 class AccountRegisterViewModel(
     private val route: Route.AccountRegister,
     private val repositoryController: MoneyRepositoryController,
