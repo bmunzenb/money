@@ -65,7 +65,8 @@ class BalanceAccountViewModelTest {
         val viewModel = viewModel()
         runCurrent()
 
-        assertEquals(LoadState.Loaded(statement), viewModel.state.value.statement)
+        assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
+        assertEquals(statement.closingDate, viewModel.state.value.closingDate)
         coVerify { getCurrentStatement(repository, route.accountId) }
     }
 
@@ -77,7 +78,7 @@ class BalanceAccountViewModelTest {
         val viewModel = viewModel()
         runCurrent()
 
-        assertEquals(LoadState.Loaded(new), viewModel.state.value.statement)
+        assertEquals(LoadState.Loaded(new), viewModel.state.value.currentStatement)
     }
 
     @Test
@@ -85,12 +86,13 @@ class BalanceAccountViewModelTest {
         val viewModel = viewModel()
         runCurrent()
 
-        assertEquals(LoadState.Loading, viewModel.state.value.statement)
+        assertEquals(LoadState.Loading, viewModel.state.value.currentStatement)
+        assertEquals(null, viewModel.state.value.closingDate)
 
         fixture.connect(repository)
         runCurrent()
 
-        assertEquals(LoadState.Loaded(statement), viewModel.state.value.statement)
+        assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
     }
 
     @Test
@@ -100,7 +102,20 @@ class BalanceAccountViewModelTest {
         val viewModel = viewModel()
         runCurrent()
 
-        assertEquals(LoadState.Error, viewModel.state.value.statement)
+        assertEquals(LoadState.Error, viewModel.state.value.currentStatement)
+        assertEquals(null, viewModel.state.value.closingDate)
+    }
+
+    @Test
+    fun `changing the closing date leaves the current statement as it was read`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onClosingDateChange(LocalDate(2026, 12, 15))
+
+        assertEquals(LocalDate(2026, 12, 15), viewModel.state.value.closingDate)
+        assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
     }
 
     @Test
