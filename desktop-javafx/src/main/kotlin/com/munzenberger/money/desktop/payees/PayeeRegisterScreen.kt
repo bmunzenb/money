@@ -77,6 +77,8 @@ class PayeeRegisterScreen(
     private val registerTable = PayeeRegisterTable(
         preferences,
         onEntryClick = { entry -> viewModel.onTransactionClick(entry.transactionId) },
+        onAccountClick = viewModel::onAccountClick,
+        onCategoryClick = viewModel::onCategoryClick,
     ).apply {
         setVgrow(this, Priority.ALWAYS)
     }

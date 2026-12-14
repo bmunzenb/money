@@ -85,6 +85,7 @@ class CategoryRegisterScreen(
         preferences,
         onEntryClick = { entry -> viewModel.onTransactionClick(entry.transactionId) },
         onPayeeClick = viewModel::onPayeeClick,
+        onAccountClick = viewModel::onAccountClick,
     ).apply {
         setVgrow(this, Priority.ALWAYS)
     }

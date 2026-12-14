@@ -62,6 +62,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("LargeClass")
 class AccountRegisterViewModelTest {
 
     @BeforeTest
@@ -710,6 +711,32 @@ class AccountRegisterViewModelTest {
 
         assertEquals(
             listOf(Route.AccountRegister(account.id), Route.PayeeRegister(payeeId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onAccountClick pushes the account register route for the account`() = runTest {
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val accountId = AccountId()
+
+        viewModel().onAccountClick(accountId)
+
+        assertEquals(
+            listOf(Route.AccountRegister(account.id), Route.AccountRegister(accountId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
+    fun `onCategoryClick pushes the category register route for the category`() = runTest {
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val categoryId = CategoryId()
+
+        viewModel().onCategoryClick(categoryId)
+
+        assertEquals(
+            listOf(Route.AccountRegister(account.id), Route.CategoryRegister(categoryId)),
             navigator.backStack.value,
         )
     }

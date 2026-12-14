@@ -1,13 +1,18 @@
 package com.munzenberger.money.desktop.payees
 
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
 import com.munzenberger.money.desktop.components.showAmount
 import com.munzenberger.money.desktop.components.textColumn
+import com.munzenberger.money.desktop.getString
+import com.munzenberger.money.desktop.register.categoryMenuItemText
 import com.munzenberger.money.desktop.register.registerCategoryText
+import com.munzenberger.money.desktop.register.singleCategoryEntry
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import javafx.beans.property.ReadOnlyObjectWrapper
@@ -16,6 +21,7 @@ import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
+import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
@@ -37,10 +43,15 @@ import java.time.LocalDate
  *
  * Double-clicking an entry's row, pressing Enter while it's selected, or choosing to open its transaction from the
  * row's context menu, calls [onEntryClick] with the entry.
+ * Each entry also has Go to Account, named for its account, which calls [onAccountClick] with the account's id. An
+ * entry whose transaction has a single category entry also has Go to Category, after it, named for the category's
+ * path, which calls [onCategoryClick] with the category's id; a split transaction or a transfer doesn't.
  */
 class PayeeRegisterTable(
     preferences: UserPreferences,
     private val onEntryClick: (PayeeRegisterEntry) -> Unit,
+    private val onAccountClick: (AccountId) -> Unit,
+    private val onCategoryClick: (CategoryId) -> Unit,
 ) : TableView<PayeeRegisterEntry>() {
 
     private val dateColumn = dateColumn<PayeeRegisterEntry>(id = "date", titleKey = "register_date_column_title") {
@@ -103,13 +114,41 @@ class PayeeRegisterTable(
     // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
     // menu and calls onEntryClick on a double click.
     private inner class PayeeRegisterTableRow : TableRow<PayeeRegisterEntry>() {
-        // The row reuses its menu for whichever entry it shows.
+        // The row reuses its menu for whichever entry it shows, so updateItem names its account and category items for
+        // the entry's account and category.
+        private val accountMenuItem = MenuItem().apply {
+            setOnAction { item?.accountId?.let(onAccountClick) }
+        }
+
+        private val categoryMenuItem = MenuItem().apply {
+            setOnAction { item?.let { singleCategoryEntry(it.entries) }?.let { onCategoryClick(it.categoryId) } }
+        }
+
         private val entryContextMenu = ContextMenu(
             MenuItem(strings.getString("register_transaction_entry_menu_item_title")).apply {
                 styleClass += "default-menu-item"
                 setOnAction { item?.let(onEntryClick) }
             },
+            SeparatorMenuItem(),
+            accountMenuItem,
+            categoryMenuItem,
         )
+
+        // Names the account item for the entry's account, doubling underscores in the name so they show rather than
+        // being taken as the item's mnemonic.
+        private fun showAccount(entry: PayeeRegisterEntry?) {
+            accountMenuItem.text = entry?.let {
+                strings.getString("register_account_menu_item_title", it.accountName.replace("_", "__"))
+            }
+        }
+
+        // Names the category item for the category of the entry's only entry, and hides it unless that's a category
+        // entry.
+        private fun showCategory(entry: PayeeRegisterEntry?) {
+            val categoryEntry = entry?.let { singleCategoryEntry(it.entries) }
+            categoryMenuItem.isVisible = categoryEntry != null
+            categoryMenuItem.text = categoryEntry?.let(::categoryMenuItemText)
+        }
 
         init {
             setOnMouseClicked { event ->
@@ -125,6 +164,8 @@ class PayeeRegisterTable(
                 FUTURE_PSEUDO_CLASS,
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
+            showAccount(item)
+            showCategory(item)
             contextMenu = if (empty || item == null) null else entryContextMenu
         }
     }

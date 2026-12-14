@@ -6,6 +6,8 @@ import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.RegisterDateFilter
 import com.munzenberger.money.core.register.RegisterStatusFilter
 import com.munzenberger.money.core.transaction.DeleteTransactionUseCase
+import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransferEntryId
@@ -26,6 +28,9 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// Each of the register's actions is its own function, including a Go to function for each kind of register its
+// entries lead to, so it has more than detekt's limit.
+@Suppress("TooManyFunctions")
 class AccountRegisterViewModel(
     private val route: Route.AccountRegister,
     private val repositoryController: MoneyRepositoryController,
@@ -118,6 +123,16 @@ class AccountRegisterViewModel(
     /** Opens the register of the payee with [payeeId], such as an entry's payee. */
     fun onPayeeClick(payeeId: PayeeId) {
         navigator.navigate { add(Route.PayeeRegister(payeeId)) }
+    }
+
+    /** Opens the register of the account with [accountId], such as the account a transaction transfers to. */
+    fun onAccountClick(accountId: AccountId) {
+        navigator.navigate { add(Route.AccountRegister(accountId)) }
+    }
+
+    /** Opens the register of the category with [categoryId], such as the category of a transaction's only entry. */
+    fun onCategoryClick(categoryId: CategoryId) {
+        navigator.navigate { add(Route.CategoryRegister(categoryId)) }
     }
 
     /** Asks the user to confirm deleting the transaction with [transactionId], by setting the pending deletion. */
