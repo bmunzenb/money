@@ -715,6 +715,19 @@ class AccountRegisterViewModelTest {
     }
 
     @Test
+    fun `onAccountClick pushes the account register route for the account`() = runTest {
+        navigator.navigate { clear(); add(Route.AccountRegister(account.id)) }
+        val accountId = AccountId()
+
+        viewModel().onAccountClick(accountId)
+
+        assertEquals(
+            listOf(Route.AccountRegister(account.id), Route.AccountRegister(accountId)),
+            navigator.backStack.value,
+        )
+    }
+
+    @Test
     fun `onDeleteTransactionClick asks to confirm deleting the transaction`() = runTest {
         val transactionId = TransactionId()
         val viewModel = viewModel()

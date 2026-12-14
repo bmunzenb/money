@@ -1,13 +1,16 @@
 package com.munzenberger.money.desktop.register
 
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.register.AccountRegisterEntry
+import com.munzenberger.money.data.api.register.RegisterTransactionEntry
 import com.munzenberger.money.data.api.transaction.TransactionId
 import com.munzenberger.money.data.api.transaction.TransactionStatusConstant
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
+import com.munzenberger.money.desktop.components.separatorBefore
 import com.munzenberger.money.desktop.components.textColumn
 import com.munzenberger.money.desktop.getString
 import com.munzenberger.money.desktop.strings
@@ -53,6 +56,8 @@ import java.time.LocalDate
  * entry of another account's transaction. A transfer's context menu instead has Open Transaction Details, which calls
  * [onTransferTransactionClick] with the id of that transaction.
  * An entry with a payee also has Go to Payee, named for the payee, which calls [onPayeeClick] with the payee's id.
+ * A transfer, or a transaction whose only entry is a transfer, also has Go to Account, named for the account the
+ * transfer is with, which calls [onAccountClick] with the account's id.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
@@ -60,6 +65,7 @@ class AccountRegisterTable(
     private val onDeleteTransactionClick: (TransactionId) -> Unit,
     private val onTransferTransactionClick: (TransactionId) -> Unit,
     private val onPayeeClick: (PayeeId) -> Unit,
+    private val onAccountClick: (AccountId) -> Unit,
 ): TableView<AccountRegisterEntry>() {
 
     private val numberColumn = column(id = "number", titleKey = "register_number_column_title") {
@@ -179,11 +185,16 @@ class AccountRegisterTable(
     private inner class AccountRegisterTableRow : TableRow<AccountRegisterEntry>() {
         // The row reuses its menus for whichever entry it shows: a transfer's shows its details or those of the
         // transaction it belongs to, and a transaction's can also delete it. Both go to the entry's payee if it has
-        // one, so each has its own payee item, which updateItem names for the entry's payee. A separator comes before
-        // the payee item, and shows only while it does.
+        // one, and to the account it transfers with if it's a transfer or a transaction whose only entry is a
+        // transfer, so each has its own payee and account items, which updateItem names for the entry's payee and
+        // account. A separator comes before these items, and shows only while one of them does.
         private val transferPayeeMenuItem = payeeMenuItem()
 
+        private val transferAccountMenuItem = accountMenuItem()
+
         private val transactionPayeeMenuItem = payeeMenuItem()
+
+        private val transactionAccountMenuItem = accountMenuItem()
 
         private val transferContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title")),
@@ -192,14 +203,16 @@ class AccountRegisterTable(
                     (item as? AccountRegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
                 }
             },
-            separatorBefore(transferPayeeMenuItem),
+            separatorBefore(transferPayeeMenuItem, transferAccountMenuItem),
             transferPayeeMenuItem,
+            transferAccountMenuItem,
         )
 
         private val transactionContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transaction_entry_menu_item_title")),
-            separatorBefore(transactionPayeeMenuItem),
+            separatorBefore(transactionPayeeMenuItem, transactionAccountMenuItem),
             transactionPayeeMenuItem,
+            transactionAccountMenuItem,
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
                 setOnAction {
@@ -217,9 +230,8 @@ class AccountRegisterTable(
             setOnAction { item?.payeeId?.let(onPayeeClick) }
         }
 
-        // A separator that shows only while [menuItem] does.
-        private fun separatorBefore(menuItem: MenuItem) = SeparatorMenuItem().apply {
-            visibleProperty().bind(menuItem.visibleProperty())
+        private fun accountMenuItem() = MenuItem().apply {
+            setOnAction { item?.transferAccountId()?.let(onAccountClick) }
         }
 
         // Names the payee item for the entry's payee, doubling underscores in the name so they show rather than being
@@ -228,6 +240,14 @@ class AccountRegisterTable(
             val payeeName = entry?.takeIf { it.payeeId != null }?.payeeName
             isVisible = payeeName != null
             text = payeeName?.let { strings.getString("register_payee_menu_item_title", it.replace("_", "__")) }
+        }
+
+        // Names the account item for the account the entry transfers with, doubling underscores in the name as
+        // showPayee does, and hides it unless the entry is a transfer or a transaction whose only entry is a transfer.
+        private fun MenuItem.showTransferAccount(entry: AccountRegisterEntry?) {
+            val accountName = entry?.transferAccountName()
+            isVisible = accountName != null
+            text = accountName?.let { strings.getString("register_account_menu_item_title", it.replace("_", "__")) }
         }
 
         init {
@@ -245,7 +265,9 @@ class AccountRegisterTable(
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
             transferPayeeMenuItem.showPayee(item)
+            transferAccountMenuItem.showTransferAccount(item)
             transactionPayeeMenuItem.showPayee(item)
+            transactionAccountMenuItem.showTransferAccount(item)
             contextMenu = when {
                 empty -> null
                 item is AccountRegisterEntry.Transaction -> transactionContextMenu
@@ -261,6 +283,25 @@ class AccountRegisterTable(
         const val DECREASE_COLUMN_ID = "decrease"
         const val INCREASE_COLUMN_ID = "increase"
     }
+}
+
+/** The transaction's only entry if it's a transfer, or null if it has other entries or its only one is a category's. */
+private fun AccountRegisterEntry.Transaction.transferEntry(): RegisterTransactionEntry.Transfer? =
+    entries.singleOrNull() as? RegisterTransactionEntry.Transfer
+
+/**
+ * The id of the account the entry transfers with: a transfer's transaction's account, or the account of a transaction's
+ * only entry if it's a transfer. Null for a transaction with category entries or more than one entry.
+ */
+private fun AccountRegisterEntry.transferAccountId(): AccountId? = when (this) {
+    is AccountRegisterEntry.Transaction -> transferEntry()?.accountId
+    is AccountRegisterEntry.Transfer -> accountId
+}
+
+/** The name of the account the entry transfers with, as for [transferAccountId]. */
+private fun AccountRegisterEntry.transferAccountName(): String? = when (this) {
+    is AccountRegisterEntry.Transaction -> transferEntry()?.accountName
+    is AccountRegisterEntry.Transfer -> accountName
 }
 
 /** The entry's category, or the account it transfers to, or null if it has neither. */

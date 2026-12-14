@@ -6,6 +6,7 @@ import com.munzenberger.money.data.api.register.CategoryRegisterEntry
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
+import com.munzenberger.money.desktop.components.separatorBefore
 import com.munzenberger.money.desktop.components.showAmount
 import com.munzenberger.money.desktop.components.textColumn
 import com.munzenberger.money.desktop.getString
@@ -17,7 +18,6 @@ import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
-import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
@@ -119,9 +119,7 @@ class CategoryRegisterTable(
                 styleClass += "default-menu-item"
                 setOnAction { item?.let(onEntryClick) }
             },
-            SeparatorMenuItem().apply {
-                visibleProperty().bind(payeeMenuItem.visibleProperty())
-            },
+            separatorBefore(payeeMenuItem),
             payeeMenuItem,
         )
 
