@@ -13,4 +13,12 @@ data class BalanceAccountUiState(
     val currentStatement: LoadState<CurrentStatement> = LoadState.Loading,
     /** The statement's closing date, or null until the statement loads. */
     val closingDate: LocalDate? = null,
+    /** The text in the opening balance field. */
+    val startingBalance: String = "",
+    /** Whether [startingBalance] should be shown as invalid; only set once the user leaves the field. */
+    val isStartingBalanceError: Boolean = false,
+    /** The text in the closing balance field, blank for a new statement until the user enters one. */
+    val endingBalance: String = "",
+    /** Whether [endingBalance] should be shown as invalid; only set once the user leaves the field. */
+    val isEndingBalanceError: Boolean = false,
 )

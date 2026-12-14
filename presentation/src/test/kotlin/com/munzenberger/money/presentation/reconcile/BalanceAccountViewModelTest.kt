@@ -26,6 +26,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BalanceAccountViewModelTest {
@@ -67,6 +69,8 @@ class BalanceAccountViewModelTest {
 
         assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
         assertEquals(statement.closingDate, viewModel.state.value.closingDate)
+        assertEquals(Money(10000).toString(asCurrency = false), viewModel.state.value.startingBalance)
+        assertEquals(Money(12500).toString(asCurrency = false), viewModel.state.value.endingBalance)
         coVerify { getCurrentStatement(repository, route.accountId) }
     }
 
@@ -79,6 +83,7 @@ class BalanceAccountViewModelTest {
         runCurrent()
 
         assertEquals(LoadState.Loaded(new), viewModel.state.value.currentStatement)
+        assertEquals("", viewModel.state.value.endingBalance)
     }
 
     @Test
@@ -116,6 +121,88 @@ class BalanceAccountViewModelTest {
 
         assertEquals(LocalDate(2026, 12, 15), viewModel.state.value.closingDate)
         assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
+    }
+
+    @Test
+    fun `changing a balance leaves the current statement as it was read`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onStartingBalanceChange("200")
+        viewModel.onEndingBalanceChange("300")
+
+        assertEquals("200", viewModel.state.value.startingBalance)
+        assertEquals("300", viewModel.state.value.endingBalance)
+        assertEquals(LoadState.Loaded(statement), viewModel.state.value.currentStatement)
+    }
+
+    @Test
+    fun `leaving a balance field reformats a valid amount`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onStartingBalanceChange("200")
+        viewModel.onStartingBalanceFocusLost()
+        viewModel.onEndingBalanceChange("300")
+        viewModel.onEndingBalanceFocusLost()
+
+        val state = viewModel.state.value
+        assertEquals(Money(20000).toString(asCurrency = false), state.startingBalance)
+        assertEquals(Money(30000).toString(asCurrency = false), state.endingBalance)
+        assertFalse(state.isStartingBalanceError)
+        assertFalse(state.isEndingBalanceError)
+    }
+
+    @Test
+    fun `leaving a balance field shows an invalid amount as an error`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onStartingBalanceChange("abc")
+        viewModel.onEndingBalanceChange("xyz")
+        assertFalse(viewModel.state.value.isStartingBalanceError, "no error while typing")
+        assertFalse(viewModel.state.value.isEndingBalanceError, "no error while typing")
+
+        viewModel.onStartingBalanceFocusLost()
+        viewModel.onEndingBalanceFocusLost()
+
+        assertEquals("abc", viewModel.state.value.startingBalance)
+        assertEquals("xyz", viewModel.state.value.endingBalance)
+        assertTrue(viewModel.state.value.isStartingBalanceError)
+        assertTrue(viewModel.state.value.isEndingBalanceError)
+    }
+
+    @Test
+    fun `a balance's error clears once its amount is valid`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.onStartingBalanceChange("abc")
+        viewModel.onStartingBalanceFocusLost()
+        viewModel.onEndingBalanceChange("xyz")
+        viewModel.onEndingBalanceFocusLost()
+
+        viewModel.onStartingBalanceChange("200")
+        viewModel.onEndingBalanceChange("")
+
+        assertFalse(viewModel.state.value.isStartingBalanceError)
+        assertFalse(viewModel.state.value.isEndingBalanceError)
+    }
+
+    @Test
+    fun `leaving a blank balance field isn't an error`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onEndingBalanceChange("  ")
+        viewModel.onEndingBalanceFocusLost()
+
+        assertEquals("", viewModel.state.value.endingBalance)
+        assertFalse(viewModel.state.value.isEndingBalanceError)
     }
 
     @Test
