@@ -1,4 +1,4 @@
-package com.munzenberger.money.core.account
+package com.munzenberger.money.core.reconcile
 
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.AccountId

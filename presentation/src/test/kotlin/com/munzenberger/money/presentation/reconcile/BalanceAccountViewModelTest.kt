@@ -1,4 +1,4 @@
-package com.munzenberger.money.presentation.balance
+package com.munzenberger.money.presentation.reconcile
 
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.presentation.navigation.Navigator

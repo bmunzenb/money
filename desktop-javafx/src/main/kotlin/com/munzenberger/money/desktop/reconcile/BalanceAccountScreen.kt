@@ -1,9 +1,9 @@
-package com.munzenberger.money.desktop.balance
+package com.munzenberger.money.desktop.reconcile
 
 import com.munzenberger.money.desktop.navigation.ScreenScope
 import com.munzenberger.money.desktop.theme.Spacing
-import com.munzenberger.money.presentation.balance.BalanceAccountUiState
-import com.munzenberger.money.presentation.balance.BalanceAccountViewModel
+import com.munzenberger.money.presentation.reconcile.BalanceAccountUiState
+import com.munzenberger.money.presentation.reconcile.BalanceAccountViewModel
 import com.munzenberger.money.presentation.navigation.Route
 import javafx.geometry.Insets
 import javafx.scene.layout.VBox
