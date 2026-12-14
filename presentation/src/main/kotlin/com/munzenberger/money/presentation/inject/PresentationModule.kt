@@ -29,6 +29,7 @@ import com.munzenberger.money.core.transaction.UpdateTransferUseCase
 import com.munzenberger.money.presentation.AppViewModel
 import com.munzenberger.money.presentation.accounts.AccountSettingsViewModel
 import com.munzenberger.money.presentation.accounts.AccountListViewModel
+import com.munzenberger.money.presentation.balance.BalanceAccountViewModel
 import com.munzenberger.money.presentation.categories.CategoryListViewModel
 import com.munzenberger.money.presentation.categories.CategoryRegisterViewModel
 import com.munzenberger.money.presentation.categories.CategorySettingsViewModel
@@ -95,6 +96,7 @@ val presentationModule = module {
     viewModel { AppToolbarViewModel(get()) }
     viewModel { AppMenuBarViewModel(get()) }
     viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> BalanceAccountViewModel(params.get(), get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransferDetailsViewModel(params.get(), get(), get(), get(), get()) }
 }
