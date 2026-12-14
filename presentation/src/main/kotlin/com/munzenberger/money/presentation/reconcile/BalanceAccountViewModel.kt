@@ -2,6 +2,7 @@ package com.munzenberger.money.presentation.reconcile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.munzenberger.money.core.account.GetAccountUseCase
 import com.munzenberger.money.core.reconcile.CurrentStatement
 import com.munzenberger.money.core.reconcile.GetCurrentStatementUseCase
 import com.munzenberger.money.data.api.Money
@@ -9,7 +10,9 @@ import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
-import com.munzenberger.money.presentation.state.toLoadState
+import com.munzenberger.money.presentation.register.registerBalance
+import com.munzenberger.money.presentation.register.showsBalanceOwed
+import com.munzenberger.money.presentation.state.LoadState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +27,7 @@ class BalanceAccountViewModel(
     // This screen's route, so going back only pops this screen.
     private val route: Route.BalanceAccount,
     private val repositoryController: MoneyRepositoryController,
+    private val getAccount: GetAccountUseCase,
     private val getCurrentStatement: GetCurrentStatementUseCase,
     private val navigator: Navigator,
 ) : ViewModel() {
@@ -36,18 +40,28 @@ class BalanceAccountViewModel(
     }
 
     /**
-     * Reads the account's current statement from the open repository, waiting for one to open, and stays loading
-     * until then, and fills in the fields from it. It's read only once, so a later change to the statement doesn't
-     * overwrite what the user enters. A failed read, which the use case logs, is an error.
+     * Reads the account and its current statement from the open repository, waiting for one to open, and stays loading
+     * until then, and fills in the fields from them. They're read only once, so a later change to the statement doesn't
+     * overwrite what the user enters. The account is needed too, to show a liability's balances as the amount owed;
+     * without it, the balances' signs aren't known, so the statement counts as not loaded. A failed read, which the use
+     * cases log, is an error.
      */
     private suspend fun loadStatement() {
-        val result = repositoryController
-            .flow { repository -> flow { emit(getCurrentStatement(repository, route.accountId)) } }
+        val [account, statement] = repositoryController
+            .flow { repository ->
+                flow {
+                    val account = getAccount(repository, route.accountId).first().getOrNull()
+                    emit(account to getCurrentStatement(repository, route.accountId).getOrNull())
+                }
+            }
             .first()
-        _state.update { state ->
-            val statement = result.getOrNull()
-            val filledIn = statement?.let(state::filledInFrom) ?: state
-            filledIn.copy(currentStatement = result.toLoadState())
+
+        _state.update {
+            if (account == null || statement == null) {
+                it.copy(currentStatement = LoadState.Error)
+            } else {
+                it.filledInFrom(statement, account.showsBalanceOwed)
+            }
         }
     }
 
@@ -100,11 +114,16 @@ class BalanceAccountViewModel(
     }
 }
 
-/** Fills in the fields from [statement], the current statement as it was read. */
-private fun BalanceAccountUiState.filledInFrom(statement: CurrentStatement) = copy(
+/**
+ * Fills in the fields from [statement], the current statement as it was read. A liability's balances are the amount
+ * owed, as the register shows them, when [showsBalanceOwed] is true.
+ */
+private fun BalanceAccountUiState.filledInFrom(statement: CurrentStatement, showsBalanceOwed: Boolean) = copy(
+    currentStatement = LoadState.Loaded(statement),
+    showsBalanceOwed = showsBalanceOwed,
     closingDate = statement.closingDate,
-    startingBalance = statement.startingBalance.toString(asCurrency = false),
-    endingBalance = statement.endingBalance?.toString(asCurrency = false).orEmpty(),
+    startingBalance = statement.startingBalance.registerBalance(showsBalanceOwed).toString(asCurrency = false),
+    endingBalance = statement.endingBalance?.registerBalance(showsBalanceOwed)?.toString(asCurrency = false).orEmpty(),
 )
 
 // Blank text isn't an error while typing, so an error clears as soon as the field is emptied or becomes valid.
