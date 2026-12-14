@@ -17,6 +17,7 @@ import com.munzenberger.money.core.payee.GetPayeeUseCase
 import com.munzenberger.money.core.payee.GetPayeesUseCase
 import com.munzenberger.money.core.payee.UpdatePayeeUseCase
 import com.munzenberger.money.core.reconcile.GetCurrentStatementUseCase
+import com.munzenberger.money.core.reconcile.StartReconciliationUseCase
 import com.munzenberger.money.core.register.GetAccountRegisterUseCase
 import com.munzenberger.money.core.register.GetCategoryRegisterUseCase
 import com.munzenberger.money.core.register.GetPayeeRegisterUseCase
@@ -61,6 +62,7 @@ val presentationModule = module {
     factory { GetAccountGroupsUseCase() }
     factory { GetAccountUseCase() }
     factory { GetCurrentStatementUseCase() }
+    factory { StartReconciliationUseCase() }
     factory { UpdateAccountUseCase() }
     factory { CreateTransactionUseCase() }
     factory { DeleteTransactionUseCase() }

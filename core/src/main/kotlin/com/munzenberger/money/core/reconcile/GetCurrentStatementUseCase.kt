@@ -19,10 +19,10 @@ private val logger = Logger.getLogger("com.munzenberger.money.core.reconcile.Get
  * latest closing date.
  *
  * If all of the account's statements are reconciled, or it has none, it returns a new statement instead, without
- * adding anything to the repository, so a statement is only saved once reconciliation finishes. The new statement has
- * no id, since it isn't saved, and closes on [today]. Its starting balance is the ending balance of the reconciled
- * statement with the latest closing date, or the account's initial balance if it has no statements. It has no ending
- * balance, which the user enters.
+ * adding anything to the repository, so a statement is only saved once [StartReconciliationUseCase] starts reconciling
+ * it. The new statement has no id, since it isn't saved, and closes on [today]. Its starting balance is the ending
+ * balance of the reconciled statement with the latest closing date, or the account's initial balance if it has no
+ * statements. It has no ending balance, which the user enters.
  *
  * Returns a failure, which is logged, if the statements couldn't be read. If the account has no statements and
  * doesn't exist, the failure is an [EntityNotFoundException].
