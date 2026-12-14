@@ -420,6 +420,19 @@ class CategoryRegisterViewModelTest {
         )
     }
 
+    @Test
+    fun `onAccountClick pushes the account register route for the account`() = runTest {
+        navigator.navigate { clear(); add(Route.CategoryRegister(category.id)) }
+        val accountId = AccountId()
+
+        viewModel().onAccountClick(accountId)
+
+        assertEquals(
+            listOf(Route.CategoryRegister(category.id), Route.AccountRegister(accountId)),
+            navigator.backStack.value,
+        )
+    }
+
     private fun registerEntry(category: Category, ancestorCategoryNames: List<String>) = CategoryRegisterEntry(
         transactionId = TransactionId(),
         accountId = AccountId(),

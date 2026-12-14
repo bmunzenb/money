@@ -265,6 +265,19 @@ class PayeeRegisterViewModelTest {
         )
     }
 
+    @Test
+    fun `onAccountClick pushes the account register route for the account`() = runTest {
+        navigator.navigate { clear(); add(Route.PayeeRegister(payee.id)) }
+        val accountId = AccountId()
+
+        viewModel().onAccountClick(accountId)
+
+        assertEquals(
+            listOf(Route.PayeeRegister(payee.id), Route.AccountRegister(accountId)),
+            navigator.backStack.value,
+        )
+    }
+
     private fun registerEntry(amount: Money) = PayeeRegisterEntry(
         transactionId = TransactionId(),
         accountId = AccountId(),

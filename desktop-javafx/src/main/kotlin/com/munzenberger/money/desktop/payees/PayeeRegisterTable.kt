@@ -1,12 +1,14 @@
 package com.munzenberger.money.desktop.payees
 
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.register.PayeeRegisterEntry
 import com.munzenberger.money.desktop.components.columnLayoutKey
 import com.munzenberger.money.desktop.components.dateColumn
 import com.munzenberger.money.desktop.components.saveColumnLayout
 import com.munzenberger.money.desktop.components.showAmount
 import com.munzenberger.money.desktop.components.textColumn
+import com.munzenberger.money.desktop.getString
 import com.munzenberger.money.desktop.register.registerCategoryText
 import com.munzenberger.money.desktop.strings
 import com.munzenberger.money.presentation.preferences.UserPreferences
@@ -16,6 +18,7 @@ import javafx.collections.transformation.SortedList
 import javafx.css.PseudoClass
 import javafx.scene.control.ContextMenu
 import javafx.scene.control.MenuItem
+import javafx.scene.control.SeparatorMenuItem
 import javafx.scene.control.TableCell
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
@@ -37,10 +40,12 @@ import java.time.LocalDate
  *
  * Double-clicking an entry's row, pressing Enter while it's selected, or choosing to open its transaction from the
  * row's context menu, calls [onEntryClick] with the entry.
+ * Each entry also has Go to Account, named for its account, which calls [onAccountClick] with the account's id.
  */
 class PayeeRegisterTable(
     preferences: UserPreferences,
     private val onEntryClick: (PayeeRegisterEntry) -> Unit,
+    private val onAccountClick: (AccountId) -> Unit,
 ) : TableView<PayeeRegisterEntry>() {
 
     private val dateColumn = dateColumn<PayeeRegisterEntry>(id = "date", titleKey = "register_date_column_title") {
@@ -103,13 +108,28 @@ class PayeeRegisterTable(
     // shown, so a row shown before midnight stays as it is until it's shown again. Gives the entries' rows a context
     // menu and calls onEntryClick on a double click.
     private inner class PayeeRegisterTableRow : TableRow<PayeeRegisterEntry>() {
-        // The row reuses its menu for whichever entry it shows.
+        // The row reuses its menu for whichever entry it shows, so updateItem names its account item for the entry's
+        // account.
+        private val accountMenuItem = MenuItem().apply {
+            setOnAction { item?.accountId?.let(onAccountClick) }
+        }
+
         private val entryContextMenu = ContextMenu(
             MenuItem(strings.getString("register_transaction_entry_menu_item_title")).apply {
                 styleClass += "default-menu-item"
                 setOnAction { item?.let(onEntryClick) }
             },
+            SeparatorMenuItem(),
+            accountMenuItem,
         )
+
+        // Names the account item for the entry's account, doubling underscores in the name so they show rather than
+        // being taken as the item's mnemonic.
+        private fun showAccount(entry: PayeeRegisterEntry?) {
+            accountMenuItem.text = entry?.let {
+                strings.getString("register_account_menu_item_title", it.accountName.replace("_", "__"))
+            }
+        }
 
         init {
             setOnMouseClicked { event ->
@@ -125,6 +145,7 @@ class PayeeRegisterTable(
                 FUTURE_PSEUDO_CLASS,
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
+            showAccount(item)
             contextMenu = if (empty || item == null) null else entryContextMenu
         }
     }

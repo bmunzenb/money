@@ -55,9 +55,9 @@ import java.time.LocalDate
  * [onDeleteTransactionClick] with its id to ask the user to confirm deleting it; a transfer's doesn't, since it's an
  * entry of another account's transaction. A transfer's context menu instead has Open Transaction Details, which calls
  * [onTransferTransactionClick] with the id of that transaction.
- * An entry with a payee also has Go to Payee, named for the payee, which calls [onPayeeClick] with the payee's id.
  * A transfer, or a transaction whose only entry is a transfer, also has Go to Account, named for the account the
- * transfer is with, which calls [onAccountClick] with the account's id.
+ * transfer is with, which calls [onAccountClick] with the account's id. An entry with a payee also has Go to Payee,
+ * after Go to Account, named for the payee, which calls [onPayeeClick] with the payee's id.
  */
 class AccountRegisterTable(
     preferences: UserPreferences,
@@ -184,17 +184,17 @@ class AccountRegisterTable(
     // menu and shows their entry's details on a double click.
     private inner class AccountRegisterTableRow : TableRow<AccountRegisterEntry>() {
         // The row reuses its menus for whichever entry it shows: a transfer's shows its details or those of the
-        // transaction it belongs to, and a transaction's can also delete it. Both go to the entry's payee if it has
-        // one, and to the account it transfers with if it's a transfer or a transaction whose only entry is a
-        // transfer, so each has its own payee and account items, which updateItem names for the entry's payee and
-        // account. A separator comes before these items, and shows only while one of them does.
-        private val transferPayeeMenuItem = payeeMenuItem()
-
+        // transaction it belongs to, and a transaction's can also delete it. Both go to the account the entry
+        // transfers with if it's a transfer or a transaction whose only entry is a transfer, and to the entry's payee
+        // if it has one, so each has its own account and payee items, which updateItem names for the entry's account
+        // and payee. A separator comes before these items, and shows only while one of them does.
         private val transferAccountMenuItem = accountMenuItem()
 
-        private val transactionPayeeMenuItem = payeeMenuItem()
+        private val transferPayeeMenuItem = payeeMenuItem()
 
         private val transactionAccountMenuItem = accountMenuItem()
+
+        private val transactionPayeeMenuItem = payeeMenuItem()
 
         private val transferContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transfer_entry_menu_item_title")),
@@ -203,16 +203,16 @@ class AccountRegisterTable(
                     (item as? AccountRegisterEntry.Transfer)?.let { onTransferTransactionClick(it.transactionId) }
                 }
             },
-            separatorBefore(transferPayeeMenuItem, transferAccountMenuItem),
-            transferPayeeMenuItem,
+            separatorBefore(transferAccountMenuItem, transferPayeeMenuItem),
             transferAccountMenuItem,
+            transferPayeeMenuItem,
         )
 
         private val transactionContextMenu = ContextMenu(
             detailsMenuItem(strings.getString("register_transaction_entry_menu_item_title")),
-            separatorBefore(transactionPayeeMenuItem, transactionAccountMenuItem),
-            transactionPayeeMenuItem,
+            separatorBefore(transactionAccountMenuItem, transactionPayeeMenuItem),
             transactionAccountMenuItem,
+            transactionPayeeMenuItem,
             SeparatorMenuItem(),
             MenuItem(strings.getString("register_delete_transaction_menu_item_title")).apply {
                 setOnAction {
@@ -226,12 +226,12 @@ class AccountRegisterTable(
             setOnAction { item?.let(onEntryClick) }
         }
 
-        private fun payeeMenuItem() = MenuItem().apply {
-            setOnAction { item?.payeeId?.let(onPayeeClick) }
-        }
-
         private fun accountMenuItem() = MenuItem().apply {
             setOnAction { item?.transferAccountId()?.let(onAccountClick) }
+        }
+
+        private fun payeeMenuItem() = MenuItem().apply {
+            setOnAction { item?.payeeId?.let(onPayeeClick) }
         }
 
         // Names the payee item for the entry's payee, doubling underscores in the name so they show rather than being
@@ -264,10 +264,10 @@ class AccountRegisterTable(
                 FUTURE_PSEUDO_CLASS,
                 item != null && item.date.toJavaLocalDate().isAfter(LocalDate.now()),
             )
-            transferPayeeMenuItem.showPayee(item)
             transferAccountMenuItem.showTransferAccount(item)
-            transactionPayeeMenuItem.showPayee(item)
+            transferPayeeMenuItem.showPayee(item)
             transactionAccountMenuItem.showTransferAccount(item)
+            transactionPayeeMenuItem.showPayee(item)
             contextMenu = when {
                 empty -> null
                 item is AccountRegisterEntry.Transaction -> transactionContextMenu
