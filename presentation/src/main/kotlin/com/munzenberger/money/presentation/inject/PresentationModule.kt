@@ -4,6 +4,7 @@ import com.munzenberger.money.core.account.CreateAccountUseCase
 import com.munzenberger.money.core.account.GetAccountBalancesUseCase
 import com.munzenberger.money.core.account.GetAccountGroupsUseCase
 import com.munzenberger.money.core.account.GetAccountUseCase
+import com.munzenberger.money.core.account.GetCurrentStatementUseCase
 import com.munzenberger.money.core.account.UpdateAccountUseCase
 import com.munzenberger.money.core.category.CreateCategoryUseCase
 import com.munzenberger.money.core.category.GetCategoriesUseCase
@@ -58,6 +59,7 @@ val presentationModule = module {
     factory { GetAccountBalancesUseCase() }
     factory { GetAccountGroupsUseCase() }
     factory { GetAccountUseCase() }
+    factory { GetCurrentStatementUseCase() }
     factory { UpdateAccountUseCase() }
     factory { CreateTransactionUseCase() }
     factory { DeleteTransactionUseCase() }
