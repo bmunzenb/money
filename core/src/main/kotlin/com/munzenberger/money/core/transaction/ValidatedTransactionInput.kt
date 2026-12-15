@@ -129,7 +129,8 @@ private fun List<Money>.totalOrNull(): Money? =
         null
     }
 
-private val Money.isNegatable: Boolean
+/** Whether this amount can be negated: every value but [Long.MIN_VALUE] can. */
+internal val Money.isNegatable: Boolean
     get() = value != Long.MIN_VALUE
 
 /** The transaction with [transactionId] and [status]. */
