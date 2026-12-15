@@ -42,6 +42,7 @@ import com.munzenberger.money.presentation.payees.PayeeSettingsViewModel
 import com.munzenberger.money.presentation.preferences.UserPreferences
 import com.munzenberger.money.presentation.rail.AppNavigationRailViewModel
 import com.munzenberger.money.presentation.reconcile.BalanceAccountViewModel
+import com.munzenberger.money.presentation.reconcile.ReconcileAccountViewModel
 import com.munzenberger.money.presentation.register.AccountRegisterViewModel
 import com.munzenberger.money.presentation.toolbar.AppToolbarViewModel
 import com.munzenberger.money.presentation.transactions.TransactionDetailsViewModel
@@ -99,6 +100,7 @@ val presentationModule = module {
     viewModel { AppMenuBarViewModel(get()) }
     viewModel { params -> AccountRegisterViewModel(params.get(), get(), get(), get(), get(), get()) }
     viewModel { params -> BalanceAccountViewModel(params.get(), get(), get(), get(), get(), get()) }
+    viewModel { params -> ReconcileAccountViewModel(params.get()) }
     viewModel { params -> TransactionDetailsViewModel(params.get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { params -> TransferDetailsViewModel(params.get(), get(), get(), get(), get()) }
 }

@@ -1,6 +1,7 @@
 package com.munzenberger.money.presentation.navigation
 
 import com.munzenberger.money.data.api.account.AccountId
+import com.munzenberger.money.data.api.account.StatementId
 import com.munzenberger.money.data.api.category.CategoryId
 import com.munzenberger.money.data.api.payee.PayeeId
 import com.munzenberger.money.data.api.transaction.TransactionId
@@ -31,6 +32,10 @@ sealed interface Route {
     /** Begins balancing the account with [accountId] against a statement. */
     @Serializable
     data class BalanceAccount(val accountId: AccountId) : Route
+
+    /** Reconciles the statement with [statementId] against its account. */
+    @Serializable
+    data class ReconcileAccount(val statementId: StatementId) : Route
 
     @Serializable
     sealed interface TransactionFormRoute : Route
