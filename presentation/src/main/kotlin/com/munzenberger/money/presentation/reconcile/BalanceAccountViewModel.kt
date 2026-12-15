@@ -10,6 +10,7 @@ import com.munzenberger.money.core.reconcile.StartReconciliationUseCase
 import com.munzenberger.money.core.reconcile.StatementInput
 import com.munzenberger.money.core.reconcile.StatementInputError
 import com.munzenberger.money.data.api.Money
+import com.munzenberger.money.data.api.account.StatementId
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
 import com.munzenberger.money.presentation.database.repository
@@ -123,8 +124,8 @@ class BalanceAccountViewModel(
     }
 
     /**
-     * Saves the statement as entered with [StartReconciliationUseCase], then closes the dialog. An invalid balance is
-     * shown as that field's error, and a failed save can be retried.
+     * Saves the statement as entered with [StartReconciliationUseCase], then goes on to reconcile it. An invalid
+     * balance is shown as that field's error, and a failed save can be retried.
      */
     fun onContinueClick() {
         // Null until the statement loads, as canContinue requires.
@@ -140,8 +141,7 @@ class BalanceAccountViewModel(
 
         viewModelScope.launch {
             when (val result = startReconciliation(repository, input)) {
-                // For now, this only closes the dialog; it will go on to the reconciliation screen once there is one.
-                is StartReconciliationResult.Success -> navigator.back(from = route)
+                is StartReconciliationResult.Success -> onReconciliationStarted(result.statement.id)
                 is StartReconciliationResult.Invalid -> _state.update {
                     it.copy(
                         isStartingBalanceError = StatementInputError.InvalidStartingBalance in result.errors,
@@ -150,6 +150,19 @@ class BalanceAccountViewModel(
                     )
                 }
                 is StartReconciliationResult.Failure -> _state.update { it.copy(saveState = SaveState.Failed) }
+            }
+        }
+    }
+
+    /**
+     * Replaces the dialog with the reconciliation screen for the statement with [statementId], unless the user has
+     * left the dialog, so a save that finishes after that doesn't take them back to it.
+     */
+    private fun onReconciliationStarted(statementId: StatementId) {
+        navigator.navigate {
+            if (lastOrNull() == route) {
+                removeLast()
+                add(Route.ReconcileAccount(statementId))
             }
         }
     }

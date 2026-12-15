@@ -359,7 +359,7 @@ class BalanceAccountViewModelTest {
     }
 
     @Test
-    fun `continuing successfully closes the dialog`() = runTest {
+    fun `continuing successfully replaces the dialog with the reconciliation screen`() = runTest {
         navigator.navigate { add(register); add(route) }
         fixture.connect(repository)
         val viewModel = viewModel()
@@ -368,11 +368,14 @@ class BalanceAccountViewModelTest {
         viewModel.onContinueClick()
         runCurrent()
 
-        assertEquals(listOf(Route.Welcome, register), navigator.backStack.value)
+        assertEquals(
+            listOf(Route.Welcome, register, Route.ReconcileAccount(saved.id)),
+            navigator.backStack.value,
+        )
     }
 
     @Test
-    fun `a save that finishes after leaving the dialog doesn't pop another screen`() = runTest {
+    fun `a save that finishes after leaving the dialog doesn't navigate`() = runTest {
         val result = CompletableDeferred<StartReconciliationResult>()
         coEvery { startReconciliation(any(), any()) } coAnswers { result.await() }
         navigator.navigate { add(register); add(route) }
