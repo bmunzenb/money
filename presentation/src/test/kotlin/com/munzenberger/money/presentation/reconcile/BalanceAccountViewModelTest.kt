@@ -3,6 +3,10 @@ package com.munzenberger.money.presentation.reconcile
 import com.munzenberger.money.core.account.GetAccountUseCase
 import com.munzenberger.money.core.reconcile.CurrentStatement
 import com.munzenberger.money.core.reconcile.GetCurrentStatementUseCase
+import com.munzenberger.money.core.reconcile.StartReconciliationResult
+import com.munzenberger.money.core.reconcile.StartReconciliationUseCase
+import com.munzenberger.money.core.reconcile.StatementInput
+import com.munzenberger.money.core.reconcile.StatementInputError
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.MoneyRepository
 import com.munzenberger.money.data.api.EntityNotFoundException
@@ -14,15 +18,18 @@ import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.account.AccountType
 import com.munzenberger.money.data.api.account.AccountTypeConstant
 import com.munzenberger.money.data.api.account.AccountTypeId
+import com.munzenberger.money.data.api.account.Statement
 import com.munzenberger.money.data.api.account.StatementId
 import com.munzenberger.money.presentation.MoneyRepositoryControllerFixture
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -93,8 +100,28 @@ class BalanceAccountViewModelTest {
         every { this@mockk(any(), any()) } returns flowOf(Result.success(account))
     }
 
-    private fun viewModel() =
-        BalanceAccountViewModel(route, fixture.controller, getAccount, getCurrentStatement, navigator)
+    private val saved = Statement(
+        id = statement.id!!,
+        accountId = statement.accountId,
+        closingDate = statement.closingDate,
+        startingBalance = statement.startingBalance,
+        endingBalance = statement.endingBalance!!,
+    )
+
+    private val startReconciliation = mockk<StartReconciliationUseCase> {
+        coEvery { this@mockk(any(), any()) } returns StartReconciliationResult.Success(saved)
+    }
+
+    private val register = Route.AccountRegister(route.accountId)
+
+    private fun viewModel() = BalanceAccountViewModel(
+        route,
+        fixture.controller,
+        getAccount,
+        getCurrentStatement,
+        startReconciliation,
+        navigator,
+    )
 
     @Test
     fun `state has the account's current statement`() = runTest {
@@ -276,5 +303,188 @@ class BalanceAccountViewModelTest {
         viewModel().onBackClick()
 
         assertEquals(listOf(Route.Welcome, register), navigator.backStack.value)
+    }
+
+    @Test
+    fun `continue passes the statement as entered to the use case`() = runTest {
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.onClosingDateChange(LocalDate(2026, 12, 1))
+        viewModel.onStartingBalanceChange("200")
+        viewModel.onEndingBalanceChange("300")
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify {
+            startReconciliation(
+                repository,
+                StatementInput(
+                    id = statement.id,
+                    accountId = route.accountId,
+                    closingDate = LocalDate(2026, 12, 1),
+                    startingBalance = "200",
+                    endingBalance = "300",
+                    isAmountOwed = false,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `continue enters a liability's balances as the amount owed`() = runTest {
+        every { getAccount(any(), any()) } returns flowOf(Result.success(creditCard))
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify { startReconciliation(repository, match { it.isAmountOwed }) }
+    }
+
+    @Test
+    fun `continue starts a new statement without an id`() = runTest {
+        coEvery { getCurrentStatement(any(), any()) } returns Result.success(statement.copy(id = null))
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify { startReconciliation(repository, match { it.id == null }) }
+    }
+
+    @Test
+    fun `continuing successfully closes the dialog`() = runTest {
+        navigator.navigate { add(register); add(route) }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        assertEquals(listOf(Route.Welcome, register), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a save that finishes after leaving the dialog doesn't pop another screen`() = runTest {
+        val result = CompletableDeferred<StartReconciliationResult>()
+        coEvery { startReconciliation(any(), any()) } coAnswers { result.await() }
+        navigator.navigate { add(register); add(route) }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+        navigator.navigate { clear(); add(Route.AccountList) }
+        result.complete(StartReconciliationResult.Success(saved))
+        runCurrent()
+
+        assertEquals(listOf(Route.AccountList), navigator.backStack.value)
+    }
+
+    @Test
+    fun `continue is ignored until the statement loads`() = runTest {
+        val viewModel = viewModel()
+        runCurrent()
+
+        assertFalse(viewModel.state.value.canContinue)
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify(exactly = 0) { startReconciliation(any(), any()) }
+    }
+
+    @Test
+    fun `the statement is saving until the use case returns`() = runTest {
+        val result = CompletableDeferred<StartReconciliationResult>()
+        coEvery { startReconciliation(any(), any()) } coAnswers { result.await() }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+        assertEquals(SaveState.Saving, viewModel.state.value.saveState)
+        assertFalse(viewModel.state.value.canContinue)
+
+        result.complete(StartReconciliationResult.Failure(IllegalStateException("write failed")))
+        runCurrent()
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+    }
+
+    @Test
+    fun `continue is ignored while already saving`() = runTest {
+        coEvery { startReconciliation(any(), any()) } coAnswers {
+            CompletableDeferred<StartReconciliationResult>().await()
+        }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify(exactly = 1) { startReconciliation(any(), any()) }
+    }
+
+    @Test
+    fun `back is ignored while saving`() = runTest {
+        coEvery { startReconciliation(any(), any()) } coAnswers {
+            CompletableDeferred<StartReconciliationResult>().await()
+        }
+        navigator.navigate { add(register); add(route) }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+        viewModel.onBackClick()
+
+        assertEquals(listOf(Route.Welcome, register, route), navigator.backStack.value)
+    }
+
+    @Test
+    fun `an invalid balance is shown as that field's error`() = runTest {
+        coEvery { startReconciliation(any(), any()) } returns
+            StartReconciliationResult.Invalid(setOf(StatementInputError.InvalidEndingBalance))
+        navigator.navigate { add(register); add(route) }
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        val state = viewModel.state.value
+        assertFalse(state.isStartingBalanceError)
+        assertTrue(state.isEndingBalanceError)
+        assertEquals(SaveState.Idle, state.saveState)
+        assertEquals(listOf(Route.Welcome, register, route), navigator.backStack.value)
+    }
+
+    @Test
+    fun `a failed save can be retried`() = runTest {
+        coEvery { startReconciliation(any(), any()) } returns
+            StartReconciliationResult.Failure(IllegalStateException("write failed"))
+        fixture.connect(repository)
+        val viewModel = viewModel()
+        runCurrent()
+        viewModel.onContinueClick()
+        runCurrent()
+        assertEquals(SaveState.Failed, viewModel.state.value.saveState)
+
+        viewModel.onContinueClick()
+        runCurrent()
+
+        coVerify(exactly = 2) { startReconciliation(any(), any()) }
     }
 }

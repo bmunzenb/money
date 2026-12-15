@@ -5,14 +5,20 @@ import androidx.lifecycle.viewModelScope
 import com.munzenberger.money.core.account.GetAccountUseCase
 import com.munzenberger.money.core.reconcile.CurrentStatement
 import com.munzenberger.money.core.reconcile.GetCurrentStatementUseCase
+import com.munzenberger.money.core.reconcile.StartReconciliationResult
+import com.munzenberger.money.core.reconcile.StartReconciliationUseCase
+import com.munzenberger.money.core.reconcile.StatementInput
+import com.munzenberger.money.core.reconcile.StatementInputError
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.presentation.database.MoneyRepositoryController
 import com.munzenberger.money.presentation.database.flow
+import com.munzenberger.money.presentation.database.repository
 import com.munzenberger.money.presentation.navigation.Navigator
 import com.munzenberger.money.presentation.navigation.Route
 import com.munzenberger.money.presentation.register.registerBalance
 import com.munzenberger.money.presentation.register.showsBalanceOwed
 import com.munzenberger.money.presentation.state.LoadState
+import com.munzenberger.money.presentation.state.SaveState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,12 +29,15 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /** The balance account dialog, shown at [route], for the account with its [Route.BalanceAccount.accountId]. */
+// One handler per field, so the function count grows with the form.
+@Suppress("TooManyFunctions")
 class BalanceAccountViewModel(
-    // This screen's route, so going back only pops this screen.
+    // This screen's route, so going back only pops this screen, even if a save finishes after the user has left it.
     private val route: Route.BalanceAccount,
     private val repositoryController: MoneyRepositoryController,
     private val getAccount: GetAccountUseCase,
     private val getCurrentStatement: GetCurrentStatementUseCase,
+    private val startReconciliation: StartReconciliationUseCase,
     private val navigator: Navigator,
 ) : ViewModel() {
 
@@ -113,7 +122,41 @@ class BalanceAccountViewModel(
         }
     }
 
+    /**
+     * Saves the statement as entered with [StartReconciliationUseCase], then closes the dialog. An invalid balance is
+     * shown as that field's error, and a failed save can be retried.
+     */
+    fun onContinueClick() {
+        // Null until the statement loads, as canContinue requires.
+        val input = _state.value.takeIf { it.canContinue }?.toStatementInput() ?: return
+
+        val repository = repositoryController.repository
+        if (repository == null) {
+            _state.update { it.copy(saveState = SaveState.Failed) }
+            return
+        }
+
+        _state.update { it.copy(saveState = SaveState.Saving) }
+
+        viewModelScope.launch {
+            when (val result = startReconciliation(repository, input)) {
+                // For now, this only closes the dialog; it will go on to the reconciliation screen once there is one.
+                is StartReconciliationResult.Success -> navigator.back(from = route)
+                is StartReconciliationResult.Invalid -> _state.update {
+                    it.copy(
+                        isStartingBalanceError = StatementInputError.InvalidStartingBalance in result.errors,
+                        isEndingBalanceError = StatementInputError.InvalidEndingBalance in result.errors,
+                        saveState = SaveState.Idle,
+                    )
+                }
+                is StartReconciliationResult.Failure -> _state.update { it.copy(saveState = SaveState.Failed) }
+            }
+        }
+    }
+
+    // Leaving while saving would drop the save's result, so the user stays until it finishes.
     fun onBackClick() {
+        if (_state.value.saveState == SaveState.Saving) return
         navigator.back(from = route)
     }
 }
@@ -130,3 +173,19 @@ private fun BalanceAccountUiState.filledInFrom(statement: CurrentStatement, show
     endingBalance = statement.endingBalance?.registerBalance(showsBalanceOwed)?.toString(asCurrency = false).orEmpty(),
 )
 
+/** The statement as entered, or null until the statement has loaded and its fields are filled in. */
+private fun BalanceAccountUiState.toStatementInput(): StatementInput? {
+    val statement = (currentStatement as? LoadState.Loaded)?.value
+    return if (statement == null || closingDate == null) {
+        null
+    } else {
+        StatementInput(
+            id = statement.id,
+            accountId = statement.accountId,
+            closingDate = closingDate,
+            startingBalance = startingBalance,
+            endingBalance = endingBalance,
+            isAmountOwed = showsBalanceOwed,
+        )
+    }
+}
