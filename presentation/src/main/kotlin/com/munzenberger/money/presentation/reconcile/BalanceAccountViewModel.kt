@@ -71,40 +71,44 @@ class BalanceAccountViewModel(
 
     fun onStartingBalanceChange(startingBalance: String) {
         _state.update {
+            // Clear the error as soon as the text becomes valid, but don't show one while still typing.
             it.copy(
                 startingBalance = startingBalance,
-                isStartingBalanceError = it.isStartingBalanceError && !isValidAmount(startingBalance),
+                isStartingBalanceError = it.isStartingBalanceError &&
+                    startingBalance.isNotBlank() && Money.parseOrNull(startingBalance) == null,
             )
         }
     }
 
     fun onStartingBalanceFocusLost() {
         _state.update {
-            val formatted = formattedAmount(it.startingBalance)
-            if (formatted == null) {
-                it.copy(isStartingBalanceError = true)
-            } else {
-                it.copy(startingBalance = formatted, isStartingBalanceError = false)
+            val money = Money.parseOrNull(it.startingBalance)
+            when {
+                it.startingBalance.isBlank() -> it.copy(startingBalance = "", isStartingBalanceError = false)
+                money == null -> it.copy(isStartingBalanceError = true)
+                else -> it.copy(startingBalance = money.toString(asCurrency = false), isStartingBalanceError = false)
             }
         }
     }
 
     fun onEndingBalanceChange(endingBalance: String) {
         _state.update {
+            // Clear the error as soon as the text becomes valid, but don't show one while still typing.
             it.copy(
                 endingBalance = endingBalance,
-                isEndingBalanceError = it.isEndingBalanceError && !isValidAmount(endingBalance),
+                isEndingBalanceError = it.isEndingBalanceError &&
+                    endingBalance.isNotBlank() && Money.parseOrNull(endingBalance) == null,
             )
         }
     }
 
     fun onEndingBalanceFocusLost() {
         _state.update {
-            val formatted = formattedAmount(it.endingBalance)
-            if (formatted == null) {
-                it.copy(isEndingBalanceError = true)
-            } else {
-                it.copy(endingBalance = formatted, isEndingBalanceError = false)
+            val money = Money.parseOrNull(it.endingBalance)
+            when {
+                it.endingBalance.isBlank() -> it.copy(endingBalance = "", isEndingBalanceError = false)
+                money == null -> it.copy(isEndingBalanceError = true)
+                else -> it.copy(endingBalance = money.toString(asCurrency = false), isEndingBalanceError = false)
             }
         }
     }
@@ -126,9 +130,3 @@ private fun BalanceAccountUiState.filledInFrom(statement: CurrentStatement, show
     endingBalance = statement.endingBalance?.registerBalance(showsBalanceOwed)?.toString(asCurrency = false).orEmpty(),
 )
 
-// Blank text isn't an error while typing, so an error clears as soon as the field is emptied or becomes valid.
-private fun isValidAmount(text: String) = text.isBlank() || Money.parseOrNull(text) != null
-
-/** [text] reformatted as an amount, blank if it's blank, or null if it isn't a valid amount. */
-private fun formattedAmount(text: String): String? =
-    if (text.isBlank()) "" else Money.parseOrNull(text)?.toString(asCurrency = false)
