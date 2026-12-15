@@ -13,6 +13,17 @@ CREATE TABLE Statement (
 
 CREATE INDEX Statement_account_id ON Statement (account_id);
 
+selectById:
+SELECT
+    id,
+    account_id,
+    closing_date,
+    starting_balance,
+    ending_balance,
+    is_reconciled
+FROM Statement
+WHERE id = ?;
+
 selectByAccountId:
 SELECT
     id,

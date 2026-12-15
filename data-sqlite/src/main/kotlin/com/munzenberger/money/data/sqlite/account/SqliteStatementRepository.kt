@@ -2,6 +2,7 @@ package com.munzenberger.money.data.sqlite.account
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.munzenberger.money.data.api.Money
 import com.munzenberger.money.data.api.account.AccountId
 import com.munzenberger.money.data.api.account.Statement
@@ -14,33 +15,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.coroutines.CoroutineContext
+import kotlin.uuid.Uuid
 
 internal class SqliteStatementRepository(
     private val database: MoneyDatabase,
     private val context: CoroutineContext = Dispatchers.IO,
 ) : StatementRepository, StatementWriter {
 
-    override fun statementsByAccountId(accountId: AccountId): Flow<List<Statement>> =
-        database.statementQueries
-            .selectByAccountId(accountId.value) {
-                id,
-                accountIdValue,
-                closingDate,
-                startingBalance,
-                endingBalance,
-                isReconciled,
-                ->
-                Statement(
-                    id = StatementId(id),
-                    accountId = AccountId(accountIdValue),
-                    closingDate = LocalDate.fromEpochDays(closingDate),
-                    startingBalance = Money(startingBalance),
-                    endingBalance = Money(endingBalance),
-                    isReconciled = isReconciled,
-                )
-            }
-            .asFlow()
-            .mapToList(context)
+    override fun statementById(statementId: StatementId): Flow<Statement?> = database.statementQueries
+        .selectById(statementId.value, ::statement)
+        .asFlow()
+        .mapToOneOrNull(context)
+
+    override fun statementsByAccountId(accountId: AccountId): Flow<List<Statement>> = database.statementQueries
+        .selectByAccountId(accountId.value, ::statement)
+        .asFlow()
+        .mapToList(context)
 
     override fun add(statement: Statement) {
         database.statementQueries.insert(
@@ -68,3 +58,21 @@ internal class SqliteStatementRepository(
         database.statementQueries.deleteById(statementId.value)
     }
 }
+
+/** Maps a `Statement` row, which `selectById` and `selectByAccountId` select, to a [Statement]. */
+@Suppress("LongParameterList")
+private fun statement(
+    id: Uuid,
+    accountId: Uuid,
+    closingDate: Long,
+    startingBalance: Long,
+    endingBalance: Long,
+    isReconciled: Boolean,
+) = Statement(
+    id = StatementId(id),
+    accountId = AccountId(accountId),
+    closingDate = LocalDate.fromEpochDays(closingDate),
+    startingBalance = Money(startingBalance),
+    endingBalance = Money(endingBalance),
+    isReconciled = isReconciled,
+)

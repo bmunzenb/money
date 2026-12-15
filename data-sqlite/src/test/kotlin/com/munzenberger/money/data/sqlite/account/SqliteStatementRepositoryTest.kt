@@ -18,6 +18,8 @@ import com.munzenberger.money.data.sqlite.createTestDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -25,6 +27,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -273,5 +276,70 @@ class SqliteStatementRepositoryTest {
         repository.add(statement)
         repository.remove(statement)
         assertTrue(repository.statementsByAccountId(accountId).first().isEmpty())
+    }
+
+    @Test
+    fun `statementById emits null when no statement has the id`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val repository = createRepository(database, dispatcher)
+        repository.add(
+            Statement(
+                accountId = accountId,
+                closingDate = LocalDate(2024, 1, 15),
+                startingBalance = Money(1000),
+                endingBalance = Money(2000),
+            ),
+        )
+        assertNull(repository.statementById(StatementId()).first())
+    }
+
+    @Test
+    fun `statementById emits the statement with the id`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val repository = createRepository(database, dispatcher)
+        val statement = Statement(
+            accountId = accountId,
+            closingDate = LocalDate(2024, 1, 15),
+            startingBalance = Money(1000),
+            endingBalance = Money(2000),
+            isReconciled = true,
+        )
+        repository.add(statement)
+        repository.add(
+            Statement(
+                accountId = accountId,
+                closingDate = LocalDate(2024, 2, 15),
+                startingBalance = Money(2000),
+                endingBalance = Money(3000),
+            ),
+        )
+        assertEquals(statement, repository.statementById(statement.id).first())
+    }
+
+    @Test
+    fun `statementById re-emits when the statement is updated and null when it's removed`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val database = createTestDatabase()
+        val accountId = createAccount(database, dispatcher)
+        val repository = createRepository(database, dispatcher)
+        val statement = Statement(
+            accountId = accountId,
+            closingDate = LocalDate(2024, 1, 15),
+            startingBalance = Money(1000),
+            endingBalance = Money(2000),
+        )
+        repository.add(statement)
+        val emissions = mutableListOf<Statement?>()
+        backgroundScope.launch(dispatcher) {
+            repository.statementById(statement.id).toList(emissions)
+        }
+        val updated = statement.copy(endingBalance = Money(2500), isReconciled = true)
+        repository.update(updated)
+        repository.removeById(statement.id)
+        assertEquals(listOf(statement, updated, null), emissions)
     }
 }
