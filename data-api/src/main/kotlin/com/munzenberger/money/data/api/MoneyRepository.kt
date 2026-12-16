@@ -7,6 +7,7 @@ import com.munzenberger.money.data.api.bank.BankRepository
 import com.munzenberger.money.data.api.category.CategoryRepository
 import com.munzenberger.money.data.api.category.CategoryTypeRepository
 import com.munzenberger.money.data.api.payee.PayeeRepository
+import com.munzenberger.money.data.api.reconcile.ReconciliationRepository
 import com.munzenberger.money.data.api.register.RegisterRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryRepository
 import com.munzenberger.money.data.api.transaction.TransactionRepository
@@ -17,7 +18,7 @@ import java.io.Closeable
 interface MoneyRepository : AccountRepository, AccountTypeRepository, StatementRepository, BankRepository,
     CategoryRepository, CategoryTypeRepository,
     PayeeRepository, CategoryEntryRepository, TransactionRepository, TransactionStatusRepository,
-    TransferEntryRepository, RegisterRepository, Closeable {
+    TransferEntryRepository, RegisterRepository, ReconciliationRepository, Closeable {
 
     /** The database's name, for display, such as its file name without its extension. */
     val name: String

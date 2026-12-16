@@ -15,6 +15,7 @@ import com.munzenberger.money.data.api.category.CategoryTypeRepository
 import com.munzenberger.money.data.api.category.CategoryWriter
 import com.munzenberger.money.data.api.payee.PayeeRepository
 import com.munzenberger.money.data.api.payee.PayeeWriter
+import com.munzenberger.money.data.api.reconcile.ReconciliationRepository
 import com.munzenberger.money.data.api.register.RegisterRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryRepository
 import com.munzenberger.money.data.api.transaction.CategoryEntryWriter
@@ -25,6 +26,7 @@ import com.munzenberger.money.data.api.transaction.TransferEntryRepository
 import com.munzenberger.money.data.api.transaction.TransferEntryWriter
 import com.munzenberger.money.data.sqlite.account.SqliteAccountTypeRepository
 import com.munzenberger.money.data.sqlite.category.SqliteCategoryTypeRepository
+import com.munzenberger.money.data.sqlite.reconcile.SqliteReconciliationRepository
 import com.munzenberger.money.data.sqlite.register.SqliteRegisterRepository
 import com.munzenberger.money.data.sqlite.transaction.SqliteTransactionStatusRepository
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +55,8 @@ internal class SqliteMoneyRepository private constructor(
     TransactionRepository by tables.transactions,
     TransactionStatusRepository by SqliteTransactionStatusRepository(database, context),
     TransferEntryRepository by tables.transferEntries,
-    RegisterRepository by SqliteRegisterRepository(database, context)
+    RegisterRepository by SqliteRegisterRepository(database, context),
+    ReconciliationRepository by SqliteReconciliationRepository(database, context)
 {
     constructor(
         name: String,
